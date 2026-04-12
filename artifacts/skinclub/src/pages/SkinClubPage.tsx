@@ -144,6 +144,37 @@ function SkinClubPage() {
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const autoStartedForRef = useRef<string | null>(null);
 
+  const STORAGE_KEY = "sc_live_session";
+
+  // On mount: restore saved session if one exists
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return;
+      const { sessionId: sid, chatName: name, chatSteamId: steamId, steamInput: input } = JSON.parse(saved);
+      if (!sid) return;
+
+      // Reload the profile and mark session as already started
+      autoStartedForRef.current = steamId;
+      setSteamInput(input ?? steamId);
+      setSubmittedInput(input ?? steamId);
+      setChatName(name);
+      setChatSteamId(steamId);
+
+      // Verify session still exists on server
+      fetch(`${BASE}/api/chat/sessions/${sid}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data) { localStorage.removeItem(STORAGE_KEY); return; }
+          setSessionId(sid);
+          setMessages(data.messages ?? []);
+          setChatStarted(true);
+          setChatOpen(true);
+        })
+        .catch(() => localStorage.removeItem(STORAGE_KEY));
+    } catch {}
+  }, []);
+
   // Auto-open and auto-start chat when a profile loads
   useEffect(() => {
     if (!profile) return;
@@ -168,6 +199,13 @@ function SkinClubPage() {
           setSessionId(data.id);
           setMessages(data.messages ?? []);
           setChatStarted(true);
+          // Persist to localStorage
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            sessionId: data.id,
+            chatName: profile.personaname,
+            chatSteamId: profile.steamid,
+            steamInput: profile.steamid,
+          }));
         }
       } catch {}
     })();
@@ -239,6 +277,7 @@ function SkinClubPage() {
     setChatSteamId("");
     setSessionId(null);
     autoStartedForRef.current = null;
+    localStorage.removeItem(STORAGE_KEY);
   };
 
   const personaStates: Record<number, { label: string; color: string }> = {
