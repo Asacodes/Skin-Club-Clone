@@ -76,7 +76,7 @@ router.post("/chat/sessions", (req, res) => {
         id: randomUUID(),
         from: "agent",
         type: "text" as const,
-        text: `Hello ${name.trim()}! Welcome to SkinClub Support. How can I assist you today?`,
+        text: `Hello ${name.trim()}! Welcome to Steam Support. How can I assist you today?`,
         time: now(),
       },
     ],
