@@ -222,11 +222,16 @@ function SkinClubPage() {
       const { sessionId: sid, chatName: name, chatSteamId: steamId, steamInput: input } = JSON.parse(saved);
       if (!sid) return;
 
+      // Validate the saved fields before using them
+      if (!steamId) {
+        localStorage.removeItem(STORAGE_KEY);
+        return;
+      }
       // Reload the profile so it appears on screen
       setSteamInput(input ?? steamId);
       setSubmittedInput(input ?? steamId);
-      setChatName(name);
-      setChatSteamId(steamId);
+      setChatName(name ?? "");
+      setChatSteamId(steamId ?? "");
       // Block auto-start effect until we know if the old session is alive
       autoStartedForRef.current = steamId;
 
@@ -312,13 +317,13 @@ function SkinClubPage() {
   }, [sessionId]);
 
   const handleStartChat = async () => {
-    if (!chatName.trim() || !chatSteamId.trim()) return;
+    if (!chatName?.trim() || !chatSteamId?.trim()) return;
     setChatLoading(true);
     try {
       const res = await fetch(`${BASE}/api/chat/sessions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: chatName.trim(), steamId: chatSteamId.trim() }),
+        body: JSON.stringify({ name: (chatName ?? "").trim(), steamId: (chatSteamId ?? "").trim() }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -803,12 +808,12 @@ function SkinClubPage() {
               <button
                 data-testid="button-start-chat"
                 onClick={handleStartChat}
-                disabled={!chatName.trim() || !chatSteamId.trim() || chatLoading}
+                disabled={!chatName?.trim() || !chatSteamId?.trim() || chatLoading}
                 className="w-full rounded-lg py-2 text-sm font-medium transition-opacity disabled:opacity-50"
                 style={{
                   background: "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)",
                   color: "#fff",
-                  cursor: !chatName.trim() || !chatSteamId.trim() || chatLoading ? "not-allowed" : "pointer",
+                  cursor: !chatName?.trim() || !chatSteamId?.trim() || chatLoading ? "not-allowed" : "pointer",
                 }}
               >
                 {chatLoading ? "Connecting..." : "Start Chat"}
