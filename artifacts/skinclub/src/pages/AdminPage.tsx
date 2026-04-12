@@ -149,6 +149,7 @@ function AdminDashboard() {
     try {
       const res = await fetch(`${BASE}/api/chat/sessions`, {
         headers: { "x-admin-password": ADMIN_PASSWORD },
+        cache: "no-store",
       });
       if (res.ok) setSessions(await res.json());
     } catch {}
