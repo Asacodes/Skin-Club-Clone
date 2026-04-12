@@ -60,6 +60,7 @@ function SkinClubPage() {
   const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const scanPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [agentTyping, setAgentTyping] = useState(false);
 
   const isBanned = !!(
     profile &&
@@ -264,6 +265,7 @@ function SkinClubPage() {
         if (res.ok) {
           const data = await res.json();
           setMessages(data.messages ?? []);
+          setAgentTyping(data.agentTyping ?? false);
         } else if (res.status === 404) {
           // Admin deleted this session
           setSessionKicked(true);
@@ -820,6 +822,30 @@ function SkinClubPage() {
                     </div>
                   </div>
                 ))}
+                {agentTyping && !sessionKicked && (
+                  <div className="flex justify-start mb-2">
+                    <style>{`
+                      @keyframes scTypingDot {
+                        0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+                        40% { transform: translateY(-5px); opacity: 1; }
+                      }
+                      .sc-typing-dot { width: 7px; height: 7px; border-radius: 50%; background: #8f98a0; display: inline-block; animation: scTypingDot 1.2s infinite ease-in-out; }
+                      .sc-typing-dot:nth-child(2) { animation-delay: 0.18s; }
+                      .sc-typing-dot:nth-child(3) { animation-delay: 0.36s; }
+                    `}</style>
+                    <div
+                      className="rounded-2xl rounded-tl-sm px-4 py-3"
+                      style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(102,192,244,0.12)" }}
+                    >
+                      <p className="text-xs font-semibold mb-2" style={{ color: "#8f98a0" }}>Steam Support</p>
+                      <div className="flex gap-1.5 items-center" style={{ height: 16 }}>
+                        <span className="sc-typing-dot" />
+                        <span className="sc-typing-dot" />
+                        <span className="sc-typing-dot" />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {sessionKicked && (
                   <div className="flex justify-center my-1">
                     <span

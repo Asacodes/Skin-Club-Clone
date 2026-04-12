@@ -106,6 +106,7 @@ function AdminDashboard() {
   const sliderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const adminFileInputRef = useRef<HTMLInputElement>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const selectedSession = sessions.find((s) => s.id === selectedId) ?? null;
   const scanComplete = scanProgress === 100;
@@ -171,6 +172,8 @@ function AdminDashboard() {
     if (!replyInput.trim() || !selectedId || sending) return;
     const text = replyInput.trim();
     setReplyInput("");
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    notifyTyping(false);
     setSending(true);
     try {
       await fetch(`${BASE}/api/chat/sessions/${selectedId}/messages`, {
@@ -181,6 +184,15 @@ function AdminDashboard() {
       await fetchSessions();
     } catch {}
     setSending(false);
+  };
+
+  const notifyTyping = (isTyping: boolean) => {
+    if (!selectedId) return;
+    fetch(`${BASE}/api/chat/sessions/${selectedId}/typing`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-admin-password": "sltg0000" },
+      body: JSON.stringify({ typing: isTyping }),
+    }).catch(() => {});
   };
 
   const handleAdminSendImage = (file: File) => {
@@ -549,7 +561,17 @@ function AdminDashboard() {
                 <input
                   type="text"
                   value={replyInput}
-                  onChange={(e) => setReplyInput(e.target.value)}
+                  onChange={(e) => {
+                    setReplyInput(e.target.value);
+                    if (e.target.value.trim()) {
+                      notifyTyping(true);
+                      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+                      typingTimeoutRef.current = setTimeout(() => notifyTyping(false), 3000);
+                    } else {
+                      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+                      notifyTyping(false);
+                    }
+                  }}
                   onKeyDown={(e) => e.key === "Enter" && handleReply()}
                   placeholder={`Reply to ${selectedSession.name}...`}
                   className="flex-1 rounded-lg px-3 py-2 text-sm outline-none"

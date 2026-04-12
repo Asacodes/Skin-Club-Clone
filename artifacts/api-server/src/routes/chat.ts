@@ -21,6 +21,7 @@ interface ChatSession {
   createdAt: string;
   messages: ChatMessage[];
   unreadByAgent: number;
+  agentTyping: boolean;
 }
 
 // In-memory store
@@ -80,6 +81,7 @@ router.post("/chat/sessions", (req, res) => {
       },
     ],
     unreadByAgent: 0,
+    agentTyping: false,
   };
   sessions.set(session.id, session);
   res.json(session);
@@ -117,6 +119,23 @@ router.delete("/chat/sessions/:sessionId", (req, res) => {
     res.status(404).json({ error: "Session not found" });
     return;
   }
+  res.json({ ok: true });
+});
+
+// PATCH /chat/sessions/:sessionId/typing — admin sets typing indicator
+router.patch("/chat/sessions/:sessionId/typing", (req, res) => {
+  const password = req.headers["x-admin-password"];
+  if (password !== ADMIN_PASSWORD) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const session = sessions.get(req.params.sessionId);
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+  const { typing } = req.body as { typing?: boolean };
+  session.agentTyping = typing === true;
   res.json({ ok: true });
 });
 
@@ -163,6 +182,7 @@ router.post("/chat/sessions/:sessionId/messages", (req, res) => {
     session.unreadByAgent += 1;
   } else {
     session.unreadByAgent = 0;
+    session.agentTyping = false;
   }
   res.json(message);
 });
