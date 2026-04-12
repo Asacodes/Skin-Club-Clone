@@ -509,38 +509,54 @@ function SkinClubPage() {
                   <div
                     data-testid="scan-container"
                     className="mx-4 mb-4 rounded-lg overflow-hidden"
-                    style={{ background: "rgba(10, 5, 5, 0.7)", border: "1px solid rgba(180,30,30,0.4)" }}
+                    style={{
+                      background: scanComplete ? "rgba(5, 20, 10, 0.75)" : "rgba(10, 5, 5, 0.7)",
+                      border: scanComplete ? "1px solid rgba(46,204,113,0.5)" : "1px solid rgba(180,30,30,0.4)",
+                      transition: "border-color 0.5s ease, background 0.5s ease",
+                    }}
                   >
                     <div
                       className="px-3 py-2 flex items-center gap-2"
-                      style={{ borderBottom: "1px solid rgba(180,30,30,0.25)", background: "rgba(180,30,30,0.12)" }}
+                      style={{
+                        borderBottom: scanComplete ? "1px solid rgba(46,204,113,0.2)" : "1px solid rgba(180,30,30,0.25)",
+                        background: scanComplete ? "rgba(46,204,113,0.1)" : "rgba(180,30,30,0.12)",
+                        transition: "background 0.5s ease, border-color 0.5s ease",
+                      }}
                     >
                       <span
                         className="inline-block w-2 h-2 rounded-full"
                         style={{
-                          background: scanning ? "#e05050" : "#c0392b",
-                          boxShadow: scanning ? "0 0 6px #e05050" : "none",
+                          background: scanComplete ? "#2ecc71" : scanning ? "#e05050" : "#c0392b",
+                          boxShadow: scanning ? "0 0 6px #e05050" : scanComplete ? "0 0 6px #2ecc71" : "none",
                           animation: scanning ? "pulse 1s infinite" : "none",
+                          transition: "background 0.5s ease, box-shadow 0.5s ease",
                         }}
                       />
-                      <span className="text-xs font-mono font-semibold tracking-widest uppercase" style={{ color: "#e05050" }}>
-                        {scanComplete ? "Scan Complete" : "Scanning..."}
+                      <span
+                        className="text-xs font-mono font-semibold tracking-widest uppercase"
+                        style={{ color: scanComplete ? "#2ecc71" : "#e05050", transition: "color 0.5s ease" }}
+                      >
+                        {scanComplete ? "✓ Scan Complete" : "Scanning..."}
                       </span>
-                      <span data-testid="text-scan-percent" className="ml-auto text-xs font-mono font-bold" style={{ color: scanComplete ? "#e05050" : "#ff7070" }}>
+                      <span
+                        data-testid="text-scan-percent"
+                        className="ml-auto text-xs font-mono font-bold"
+                        style={{ color: scanComplete ? "#2ecc71" : "#ff7070", transition: "color 0.5s ease" }}
+                      >
                         {scanProgress}%
                       </span>
                     </div>
 
-                    <div className="relative h-1.5" style={{ background: "rgba(180,30,30,0.15)" }}>
+                    <div className="relative h-1.5" style={{ background: scanComplete ? "rgba(46,204,113,0.1)" : "rgba(180,30,30,0.15)", transition: "background 0.5s ease" }}>
                       <div
-                        className="h-full transition-all"
+                        className="h-full"
                         style={{
                           width: `${scanProgress}%`,
                           background: scanComplete
-                            ? "linear-gradient(90deg, #c0392b, #e05050)"
+                            ? "linear-gradient(90deg, #27ae60, #2ecc71)"
                             : "linear-gradient(90deg, #e05050, #ff9090)",
-                          boxShadow: scanning ? "0 0 8px rgba(220,50,50,0.6)" : "none",
-                          transition: "width 0.06s linear",
+                          boxShadow: scanComplete ? "0 0 8px rgba(46,204,113,0.6)" : scanning ? "0 0 8px rgba(220,50,50,0.6)" : "none",
+                          transition: "width 0.06s linear, background 0.5s ease, box-shadow 0.5s ease",
                         }}
                       />
                     </div>
@@ -553,14 +569,14 @@ function SkinClubPage() {
                         return (
                           <div
                             key={i}
-                            className="flex items-center gap-2 text-xs font-mono transition-opacity"
+                            className="flex items-center gap-2 text-xs font-mono"
                             style={{
                               opacity: isVisible ? 1 : 0,
-                              color: isCurrent ? "#ff9090" : scanProgress === 100 && i === SCAN_STEPS.length - 1 ? "#e05050" : "#804040",
-                              transition: "opacity 0.2s ease, color 0.2s ease",
+                              color: scanComplete ? "#4ade80" : isCurrent ? "#ff9090" : "#804040",
+                              transition: "opacity 0.2s ease, color 0.5s ease",
                             }}
                           >
-                            <span style={{ color: isVisible && !isCurrent ? "#c0392b" : "#804040" }}>
+                            <span style={{ color: scanComplete ? "#2ecc71" : isVisible && !isCurrent ? "#c0392b" : "#804040", transition: "color 0.5s ease" }}>
                               {isVisible && !isCurrent ? "✓" : isCurrent ? "›" : "·"}
                             </span>
                             {step}
