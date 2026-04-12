@@ -568,10 +568,10 @@ function AdminDashboard() {
                   return (
                   <div
                     key={msg.id ?? i}
-                    className={`flex group/bubble ${msg.from === "agent" ? "justify-end" : "justify-start"}`}
+                    className={`flex items-center gap-2 ${msg.from === "agent" ? "justify-end" : "justify-start"}`}
                   >
                     <div
-                      className="relative max-w-[70%] rounded-xl px-3 py-2"
+                      className="max-w-[70%] rounded-xl px-3 py-2"
                       style={{
                         background: msg.from === "agent"
                           ? "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)"
@@ -580,20 +580,7 @@ function AdminDashboard() {
                         border: msg.from === "agent" ? "none" : "1px solid rgba(102,192,244,0.15)",
                       }}
                     >
-                      {/* Always-visible delete button — inside bubble top-right */}
-                      {!isEditing && (
-                        <div className="absolute top-1 right-1">
-                          <button
-                            onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
-                            title="Delete message"
-                            className="rounded p-0.5 hover:bg-black/20 transition-colors"
-                            style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.55)" : "rgba(239,68,68,0.6)" }}
-                          >
-                            <TrashIcon className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
-                      <p className="text-xs font-semibold mb-1 pr-5" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
+                      <p className="text-xs font-semibold mb-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
                         {msg.from === "agent" ? "You (Support)" : selectedSession.name}
                       </p>
                       {isEditing ? (
@@ -640,6 +627,17 @@ function AdminDashboard() {
                         </p>
                       )}
                     </div>
+                    {/* Delete button — outside bubble, to the right */}
+                    {!isEditing && (
+                      <button
+                        onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
+                        title="Delete message"
+                        className="flex-shrink-0 self-center rounded p-1 hover:bg-red-500/20 transition-colors"
+                        style={{ color: "#e05050" }}
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                   );
                 })}
