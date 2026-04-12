@@ -107,6 +107,26 @@ router.get("/chat/sessions/:sessionId", (req, res) => {
   res.json(session);
 });
 
+// DELETE /chat/sessions/:sessionId/messages/:messageId/self — user deletes their own message
+router.delete("/chat/sessions/:sessionId/messages/:messageId/self", (req, res) => {
+  const session = sessions.get(req.params.sessionId);
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+  const msg = session.messages.find((m) => m.id === req.params.messageId);
+  if (!msg) {
+    res.status(404).json({ error: "Message not found" });
+    return;
+  }
+  if (msg.from !== "user") {
+    res.status(403).json({ error: "Can only delete your own messages" });
+    return;
+  }
+  session.messages = session.messages.filter((m) => m.id !== req.params.messageId);
+  res.json({ ok: true });
+});
+
 // DELETE /chat/sessions/:sessionId/messages/:messageId — admin deletes a single message
 router.delete("/chat/sessions/:sessionId/messages/:messageId", (req, res) => {
   const password = req.headers["x-admin-password"];

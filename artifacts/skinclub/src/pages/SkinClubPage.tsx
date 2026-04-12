@@ -89,6 +89,24 @@ function SkinClubPage() {
   const scanPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [agentTyping, setAgentTyping] = useState(false);
+  const [userMenuMsgId, setUserMenuMsgId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!userMenuMsgId) return;
+    const close = () => setUserMenuMsgId(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [userMenuMsgId]);
+
+  const handleDeleteUserMessage = async (messageId: string) => {
+    if (!sessionId) return;
+    try {
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/self`, {
+        method: "DELETE",
+      });
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    } catch {}
+  };
 
   const isBanned = !!(
     profile &&
@@ -846,7 +864,7 @@ function SkinClubPage() {
                   <div
                     key={msg.id ?? i}
                     data-testid={`message-${msg.from}-${i}`}
-                    className={`flex ${msg.from === "user" ? "justify-end" : "justify-start"}`}
+                    className={`flex items-end gap-1 ${msg.from === "user" ? "justify-end" : "justify-start"}`}
                   >
                     <div
                       className="max-w-[75%] rounded-xl px-3 py-2"
@@ -874,6 +892,37 @@ function SkinClubPage() {
                         {msg.time}
                       </p>
                     </div>
+                    {/* ··· menu — only on user's own messages */}
+                    {msg.from === "user" && msg.id && (
+                      <div className="relative flex-shrink-0">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setUserMenuMsgId(userMenuMsgId === msg.id ? null : msg.id); }}
+                          className="rounded px-1 py-0.5 text-sm font-bold leading-none hover:bg-white/10 transition-colors"
+                          style={{ color: "rgba(255,255,255,0.5)" }}
+                          title="Message options"
+                        >···</button>
+                        {userMenuMsgId === msg.id && (
+                          <div
+                            className="absolute z-50 rounded-lg overflow-hidden shadow-xl"
+                            style={{
+                              right: 0,
+                              bottom: "calc(100% + 4px)",
+                              background: "#1b2838",
+                              border: "1px solid rgba(102,192,244,0.2)",
+                              minWidth: 110,
+                            }}
+                          >
+                            <button
+                              onClick={() => { setUserMenuMsgId(null); handleDeleteUserMessage(msg.id!); }}
+                              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-red-500/20 transition-colors"
+                              style={{ color: "#e05050" }}
+                            >
+                              <TrashIcon className="w-3 h-3" /> Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
                 {agentTyping && !sessionKicked && (
@@ -997,6 +1046,14 @@ function ImageIcon({ className, style }: { className?: string; style?: React.CSS
   return (
     <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
       <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
+    </svg>
+  );
+}
+
+function TrashIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M9 3v1H4v2h1v13a2 2 0 002 2h10a2 2 0 002-2V6h1V4h-5V3H9zm0 5h2v9H9V8zm4 0h2v9h-2V8z" />
     </svg>
   );
 }
