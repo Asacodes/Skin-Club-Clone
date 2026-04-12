@@ -1,0 +1,404 @@
+import { useState, useRef, useEffect } from "react";
+
+interface ChatMessage {
+  from: "user" | "agent";
+  text: string;
+  time: string;
+}
+
+function getCurrentTime(): string {
+  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+export default function SkinClubPage() {
+  const [steamInput, setSteamInput] = useState("");
+  const [validating, setValidating] = useState(false);
+  const [validationResult, setValidationResult] = useState<null | { valid: boolean; message: string }>(null);
+
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatName, setChatName] = useState("");
+  const [chatSteamId, setChatSteamId] = useState("");
+  const [chatStarted, setChatStarted] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const agentReplies = [
+    "Thank you for contacting Steam Support. I'm looking into your account now.",
+    "I can see your account in our system. Could you provide more details about your issue?",
+    "Your account appears to be in good standing. Is there anything specific you need help with?",
+    "I'll escalate this to our specialized team for further review.",
+    "Please allow 24-48 hours for our team to process your request.",
+    "Is there anything else I can help you with today?",
+  ];
+  const replyIndexRef = useRef(0);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const handleValidate = () => {
+    if (!steamInput.trim()) return;
+    setValidating(true);
+    setValidationResult(null);
+    setTimeout(() => {
+      setValidating(false);
+      setValidationResult({
+        valid: true,
+        message: "Steam account validated successfully.",
+      });
+    }, 1800);
+  };
+
+  const handleStartChat = () => {
+    if (!chatName.trim() || !chatSteamId.trim()) return;
+    setChatStarted(true);
+    setMessages([
+      {
+        from: "agent",
+        text: `Hello ${chatName}! Welcome to Steam Support. How can I assist you today?`,
+        time: getCurrentTime(),
+      },
+    ]);
+  };
+
+  const handleSendMessage = () => {
+    if (!chatInput.trim()) return;
+    const userMsg: ChatMessage = {
+      from: "user",
+      text: chatInput,
+      time: getCurrentTime(),
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setChatInput("");
+
+    setTimeout(() => {
+      const idx = replyIndexRef.current % agentReplies.length;
+      const agentMsg: ChatMessage = {
+        from: "agent",
+        text: agentReplies[idx],
+        time: getCurrentTime(),
+      };
+      replyIndexRef.current += 1;
+      setMessages((prev) => [...prev, agentMsg]);
+    }, 1200);
+  };
+
+  return (
+    <div
+      className="min-h-screen flex flex-col items-center justify-center relative"
+      style={{
+        background: "linear-gradient(135deg, #1b2838 0%, #2a475e 50%, #1b2838 100%)",
+      }}
+    >
+      {/* Background texture overlay */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 20% 80%, rgba(102,192,244,0.06) 0%, transparent 50%), radial-gradient(circle at 80% 20%, rgba(102,192,244,0.04) 0%, transparent 50%)",
+        }}
+      />
+
+      {/* Steam Validator Card */}
+      <div
+        className="relative z-10 w-full max-w-md mx-auto px-4"
+        style={{ marginBottom: "2rem" }}
+      >
+        <div
+          className="rounded-xl overflow-hidden shadow-2xl"
+          style={{
+            background: "rgba(22, 32, 45, 0.95)",
+            border: "1px solid rgba(102, 192, 244, 0.2)",
+          }}
+        >
+          {/* Card Header */}
+          <div
+            className="px-6 py-5"
+            style={{
+              borderBottom: "1px solid rgba(102,192,244,0.12)",
+              background: "linear-gradient(180deg, rgba(42,71,94,0.6) 0%, transparent 100%)",
+            }}
+          >
+            <div className="flex items-center gap-3 mb-1">
+              <SteamIcon className="w-7 h-7" style={{ color: "#66c0f4" }} />
+              <h1 className="text-lg font-semibold" style={{ color: "#c7d5e0" }}>
+                Validate Steam Account
+              </h1>
+            </div>
+            <p className="text-sm" style={{ color: "#8f98a0" }}>
+              Enter a SteamID64, vanity URL, or full profile link
+            </p>
+          </div>
+
+          {/* Card Body */}
+          <div className="px-6 py-5">
+            <div className="flex gap-2">
+              <input
+                data-testid="input-steam-id"
+                type="text"
+                value={steamInput}
+                onChange={(e) => setSteamInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleValidate()}
+                placeholder="https://steamcommunity.com/id/..."
+                className="flex-1 rounded-lg px-3 py-2 text-sm outline-none transition-colors"
+                style={{
+                  background: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(102,192,244,0.2)",
+                  color: "#c7d5e0",
+                }}
+              />
+              <button
+                data-testid="button-validate"
+                onClick={handleValidate}
+                disabled={validating}
+                className="rounded-lg px-4 py-2 text-sm font-medium transition-opacity disabled:opacity-60"
+                style={{
+                  background: "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)",
+                  color: "#fff",
+                  border: "1px solid rgba(102,192,244,0.4)",
+                  cursor: validating ? "not-allowed" : "pointer",
+                }}
+              >
+                {validating ? "Checking..." : "Validate"}
+              </button>
+            </div>
+
+            {/* Validation result */}
+            {validationResult && (
+              <div
+                data-testid="text-validation-result"
+                className="mt-3 px-4 py-3 rounded-lg text-sm"
+                style={{
+                  background: validationResult.valid
+                    ? "rgba(92, 196, 115, 0.12)"
+                    : "rgba(220, 50, 50, 0.12)",
+                  border: `1px solid ${validationResult.valid ? "rgba(92,196,115,0.3)" : "rgba(220,50,50,0.3)"}`,
+                  color: validationResult.valid ? "#5cc473" : "#e05050",
+                }}
+              >
+                {validationResult.message}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Chat Widget */}
+      {!chatOpen ? (
+        <button
+          data-testid="button-open-chat"
+          onClick={() => setChatOpen(true)}
+          className="fixed bottom-6 right-6 rounded-full shadow-2xl flex items-center gap-3 px-5 py-3 transition-transform hover:scale-105"
+          style={{
+            background: "linear-gradient(180deg, #2a6496 0%, #1a4a73 100%)",
+            border: "1px solid rgba(102,192,244,0.35)",
+            color: "#c7d5e0",
+            zIndex: 50,
+          }}
+        >
+          <SteamIcon className="w-5 h-5" style={{ color: "#66c0f4" }} />
+          <div className="text-left">
+            <div className="text-xs font-semibold" style={{ color: "#66c0f4" }}>
+              Steam Support Team
+            </div>
+            <div className="text-xs" style={{ color: "#8f98a0" }}>
+              <span style={{ color: "#5cc473" }}>●</span>{" "}
+              <span className="font-medium" style={{ color: "#c7d5e0" }}>53</span> agents available
+            </div>
+          </div>
+          <SupportIcon className="w-5 h-5 ml-1" style={{ color: "#66c0f4" }} />
+        </button>
+      ) : (
+        <div
+          className="fixed bottom-6 right-6 w-80 rounded-xl overflow-hidden shadow-2xl flex flex-col"
+          style={{
+            background: "rgba(18, 26, 36, 0.98)",
+            border: "1px solid rgba(102,192,244,0.25)",
+            maxHeight: "520px",
+            zIndex: 50,
+          }}
+        >
+          {/* Chat header */}
+          <div
+            className="flex items-center justify-between px-4 py-3 flex-shrink-0"
+            style={{
+              background: "linear-gradient(180deg, rgba(42,71,94,0.9) 0%, rgba(26,45,62,0.9) 100%)",
+              borderBottom: "1px solid rgba(102,192,244,0.15)",
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <SteamIcon className="w-5 h-5" style={{ color: "#66c0f4" }} />
+              <div>
+                <div className="text-sm font-semibold" style={{ color: "#c7d5e0" }}>
+                  Steam Support Team
+                </div>
+                <div className="text-xs" style={{ color: "#8f98a0" }}>
+                  Available Agents:{" "}
+                  <span className="font-bold" style={{ color: "#c7d5e0" }}>53</span>
+                </div>
+              </div>
+            </div>
+            <button
+              data-testid="button-close-chat"
+              onClick={() => {
+                setChatOpen(false);
+                setChatStarted(false);
+                setMessages([]);
+                setChatName("");
+                setChatSteamId("");
+              }}
+              className="w-7 h-7 rounded-full flex items-center justify-center text-lg transition-colors"
+              style={{
+                color: "#8f98a0",
+                background: "rgba(255,255,255,0.05)",
+              }}
+            >
+              ✕
+            </button>
+          </div>
+
+          {!chatStarted ? (
+            /* Pre-chat form */
+            <div className="px-4 py-4 flex flex-col gap-3">
+              <p className="text-xs" style={{ color: "#8f98a0" }}>
+                Please enter your details to connect with a Steam Support agent.
+              </p>
+              <input
+                data-testid="input-chat-name"
+                type="text"
+                value={chatName}
+                onChange={(e) => setChatName(e.target.value)}
+                placeholder="Full Name"
+                className="rounded-lg px-3 py-2 text-sm outline-none w-full"
+                style={{
+                  background: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(102,192,244,0.2)",
+                  color: "#c7d5e0",
+                }}
+              />
+              <input
+                data-testid="input-chat-steam-id"
+                type="text"
+                value={chatSteamId}
+                onChange={(e) => setChatSteamId(e.target.value)}
+                placeholder="Steam ID / Profile URL"
+                className="rounded-lg px-3 py-2 text-sm outline-none w-full"
+                style={{
+                  background: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(102,192,244,0.2)",
+                  color: "#c7d5e0",
+                }}
+              />
+              <button
+                data-testid="button-start-chat"
+                onClick={handleStartChat}
+                disabled={!chatName.trim() || !chatSteamId.trim()}
+                className="w-full rounded-lg py-2 text-sm font-medium transition-opacity disabled:opacity-50"
+                style={{
+                  background: "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)",
+                  color: "#fff",
+                  cursor: !chatName.trim() || !chatSteamId.trim() ? "not-allowed" : "pointer",
+                }}
+              >
+                Start Chat
+              </button>
+            </div>
+          ) : (
+            /* Chat messages area */
+            <div className="flex flex-col flex-1 overflow-hidden">
+              <div
+                className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-2"
+                style={{ maxHeight: "320px" }}
+              >
+                {messages.map((msg, i) => (
+                  <div
+                    key={i}
+                    data-testid={`message-${msg.from}-${i}`}
+                    className={`flex ${msg.from === "user" ? "justify-end" : "justify-start"}`}
+                  >
+                    <div
+                      className="max-w-[75%] rounded-xl px-3 py-2"
+                      style={{
+                        background:
+                          msg.from === "user"
+                            ? "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)"
+                            : "rgba(42,71,94,0.7)",
+                        color: msg.from === "user" ? "#fff" : "#c7d5e0",
+                        border:
+                          msg.from === "user"
+                            ? "none"
+                            : "1px solid rgba(102,192,244,0.15)",
+                      }}
+                    >
+                      <p className="text-sm leading-snug">{msg.text}</p>
+                      <p
+                        className="text-xs mt-1"
+                        style={{
+                          color: msg.from === "user" ? "rgba(255,255,255,0.6)" : "#8f98a0",
+                        }}
+                      >
+                        {msg.time}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Chat input */}
+              <div
+                className="flex gap-2 px-3 py-3 flex-shrink-0"
+                style={{ borderTop: "1px solid rgba(102,192,244,0.12)" }}
+              >
+                <input
+                  data-testid="input-chat-message"
+                  type="text"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
+                  placeholder="Send a message..."
+                  className="flex-1 rounded-lg px-3 py-2 text-sm outline-none"
+                  style={{
+                    background: "rgba(255,255,255,0.05)",
+                    border: "1px solid rgba(102,192,244,0.2)",
+                    color: "#c7d5e0",
+                  }}
+                />
+                <button
+                  data-testid="button-send-message"
+                  onClick={handleSendMessage}
+                  disabled={!chatInput.trim()}
+                  className="rounded-lg px-3 py-2 text-sm font-medium transition-opacity disabled:opacity-50"
+                  style={{
+                    background: "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)",
+                    color: "#fff",
+                    cursor: !chatInput.trim() ? "not-allowed" : "pointer",
+                  }}
+                >
+                  Send
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SteamIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+      <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.764-1.12-1.394-1.383c-.624-.259-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.438 1.012zM17.35 8.9c0-1.666-1.35-3.015-3.016-3.015-1.665 0-3.014 1.35-3.014 3.015 0 1.667 1.35 3.017 3.014 3.017 1.667 0 3.016-1.35 3.016-3.017zm-5.27.002c0-1.239 1.006-2.245 2.246-2.245 1.239 0 2.244 1.006 2.244 2.245 0 1.24-1.005 2.246-2.244 2.246-1.24 0-2.246-1.006-2.246-2.246z" />
+    </svg>
+  );
+}
+
+function SupportIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z" />
+    </svg>
+  );
+}
