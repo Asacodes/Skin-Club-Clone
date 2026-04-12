@@ -130,6 +130,8 @@ function AdminDashboard() {
   const sliderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const adminFileInputRef = useRef<HTMLInputElement>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const selectedSession = sessions.find((s) => s.id === selectedId) ?? null;
@@ -206,6 +208,27 @@ function AdminDashboard() {
         )
       );
     } catch {}
+  };
+
+  const handleSaveEdit = async (sessionId: string, messageId: string) => {
+    const text = editingText.trim();
+    if (!text) return;
+    try {
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}`, {
+        method: "PATCH",
+        headers: { "x-admin-password": ADMIN_PASSWORD, "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId
+            ? { ...s, messages: s.messages.map((m) => m.id === messageId ? { ...m, text } : m) }
+            : s
+        )
+      );
+    } catch {}
+    setEditingMsgId(null);
+    setEditingText("");
   };
 
   const handleReply = async () => {
@@ -538,20 +561,37 @@ function AdminDashboard() {
               </div>
 
               <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
-                {selectedSession.messages.map((msg, i) => (
+                {selectedSession.messages.map((msg, i) => {
+                  const isEditing = editingMsgId === msg.id;
+                  const canEdit = msg.type !== "image";
+                  return (
                   <div
                     key={msg.id ?? i}
                     className={`flex items-end gap-1 group ${msg.from === "agent" ? "flex-row-reverse" : "flex-row"}`}
                   >
-                    {/* Delete button — appears on hover */}
-                    <button
-                      onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
-                      title="Delete message"
-                      className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 rounded p-1 hover:bg-red-500/20"
-                      style={{ color: "#ef4444" }}
-                    >
-                      <TrashIcon className="w-3 h-3" />
-                    </button>
+                    {/* Action buttons — appear on hover */}
+                    {!isEditing && (
+                      <div className={`opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-0.5 flex-shrink-0 ${msg.from === "agent" ? "items-end" : "items-start"}`}>
+                        {canEdit && (
+                          <button
+                            onClick={() => { setEditingMsgId(msg.id ?? null); setEditingText(msg.text); }}
+                            title="Edit message"
+                            className="rounded p-1 hover:bg-blue-500/20"
+                            style={{ color: "#66c0f4" }}
+                          >
+                            <EditIcon className="w-3 h-3" />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
+                          title="Delete message"
+                          className="rounded p-1 hover:bg-red-500/20"
+                          style={{ color: "#ef4444" }}
+                        >
+                          <TrashIcon className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
                     <div
                       className="max-w-[70%] rounded-xl px-3 py-2"
                       style={{
@@ -565,7 +605,34 @@ function AdminDashboard() {
                       <p className="text-xs font-semibold mb-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
                         {msg.from === "agent" ? "You (Support)" : selectedSession.name}
                       </p>
-                      {msg.type === "image" && msg.imageData ? (
+                      {isEditing ? (
+                        <div className="flex flex-col gap-1">
+                          <textarea
+                            autoFocus
+                            value={editingText}
+                            onChange={(e) => setEditingText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSaveEdit(selectedSession.id, msg.id!); }
+                              if (e.key === "Escape") { setEditingMsgId(null); setEditingText(""); }
+                            }}
+                            rows={3}
+                            className="w-full rounded px-2 py-1 text-sm resize-none outline-none"
+                            style={{ background: "rgba(0,0,0,0.25)", color: msg.from === "agent" ? "#fff" : "#c7d5e0", border: "1px solid rgba(102,192,244,0.4)" }}
+                          />
+                          <div className="flex gap-1 justify-end">
+                            <button
+                              onClick={() => { setEditingMsgId(null); setEditingText(""); }}
+                              className="text-xs px-2 py-0.5 rounded"
+                              style={{ background: "rgba(255,255,255,0.1)", color: "#c7d5e0" }}
+                            >Cancel</button>
+                            <button
+                              onClick={() => handleSaveEdit(selectedSession.id, msg.id!)}
+                              className="text-xs px-2 py-0.5 rounded font-semibold"
+                              style={{ background: "#1a9fff", color: "#fff" }}
+                            >Save</button>
+                          </div>
+                        </div>
+                      ) : msg.type === "image" && msg.imageData ? (
                         <img
                           src={msg.imageData}
                           alt="screenshot"
@@ -576,12 +643,15 @@ function AdminDashboard() {
                       ) : (
                         <p className="text-sm leading-snug break-words">{renderText(msg.text, msg.from === "agent")}</p>
                       )}
-                      <p className="text-xs mt-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.55)" : "#8f98a0" }}>
-                        {msg.time}
-                      </p>
+                      {!isEditing && (
+                        <p className="text-xs mt-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.55)" : "#8f98a0" }}>
+                          {msg.time}
+                        </p>
+                      )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
                 <div ref={messagesEndRef} />
               </div>
 
@@ -680,6 +750,14 @@ function TrashIcon({ className, style }: { className?: string; style?: React.CSS
   return (
     <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
       <path d="M9 3v1H4v2h1v13a2 2 0 002 2h10a2 2 0 002-2V6h1V4h-5V3H9zm0 5h2v9H9V8zm4 0h2v9h-2V8z" />
+    </svg>
+  );
+}
+
+function EditIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
     </svg>
   );
 }

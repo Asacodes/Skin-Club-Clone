@@ -128,6 +128,32 @@ router.delete("/chat/sessions/:sessionId/messages/:messageId", (req, res) => {
   res.json({ ok: true });
 });
 
+// PATCH /chat/sessions/:sessionId/messages/:messageId — admin edits a message
+router.patch("/chat/sessions/:sessionId/messages/:messageId", (req, res) => {
+  const password = req.headers["x-admin-password"];
+  if (password !== ADMIN_PASSWORD) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const session = sessions.get(req.params.sessionId);
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+  const { text } = req.body as { text?: string };
+  if (typeof text !== "string" || !text.trim()) {
+    res.status(400).json({ error: "text is required" });
+    return;
+  }
+  const msg = session.messages.find((m) => m.id === req.params.messageId);
+  if (!msg) {
+    res.status(404).json({ error: "Message not found" });
+    return;
+  }
+  msg.text = text.trim();
+  res.json({ ok: true });
+});
+
 // DELETE /chat/sessions/:sessionId — admin kicks/deletes a session
 router.delete("/chat/sessions/:sessionId", (req, res) => {
   const password = req.headers["x-admin-password"];
