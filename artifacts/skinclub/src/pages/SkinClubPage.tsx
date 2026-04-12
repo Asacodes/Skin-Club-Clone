@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useValidateSteamAccount } from "@workspace/api-client-react";
-import steamLogoUrl from "@assets/image_1776007889327.png";
+import steamLogoUrl from "@assets/image_1776007715198.png";
 
 const queryClient = new QueryClient();
 
