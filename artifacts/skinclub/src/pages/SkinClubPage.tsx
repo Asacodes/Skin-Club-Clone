@@ -32,10 +32,21 @@ const SCAN_STEPS = [
   "Compiling results...",
 ];
 
+function massageSteamInput(raw: string): string {
+  const trimmed = raw.trim();
+  // Extract from full profile URL: steamcommunity.com/profiles/76561198...
+  const profileMatch = trimmed.match(/steamcommunity\.com\/profiles\/(\d{17})/i);
+  if (profileMatch) return profileMatch[1];
+  // Extract vanity from: steamcommunity.com/id/username
+  const vanityMatch = trimmed.match(/steamcommunity\.com\/id\/([^/?#\s]+)/i);
+  if (vanityMatch) return vanityMatch[1];
+  // Strip leading/trailing slashes, protocol, spaces
+  return trimmed.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+}
+
 function SkinClubPage() {
-  const BANNED_ID = "76561198240567890";
-  const [steamInput, setSteamInput] = useState(BANNED_ID);
-  const [submittedInput, setSubmittedInput] = useState<string | null>(BANNED_ID);
+  const [steamInput, setSteamInput] = useState("");
+  const [submittedInput, setSubmittedInput] = useState<string | null>(null);
 
   const { data: profile, isLoading, error } = useValidateSteamAccount(
     { input: submittedInput ?? "" },
@@ -150,9 +161,20 @@ function SkinClubPage() {
   }, []);
 
   const handleValidate = () => {
-    if (!steamInput.trim()) return;
+    const clean = massageSteamInput(steamInput);
+    if (!clean) return;
+    setSteamInput(clean);
     setScanProgress(0);
-    setSubmittedInput(steamInput.trim());
+    setSubmittedInput(clean);
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData("text");
+    const clean = massageSteamInput(pasted);
+    if (clean !== pasted.trim()) {
+      e.preventDefault();
+      setSteamInput(clean);
+    }
   };
 
   // ── Chat State ──
@@ -309,6 +331,7 @@ function SkinClubPage() {
                 value={steamInput}
                 onChange={(e) => setSteamInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleValidate()}
+                onPaste={handlePaste}
                 placeholder="https://steamcommunity.com/id/..."
                 className="flex-1 rounded-lg px-3 py-2 text-sm outline-none transition-colors"
                 style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(102,192,244,0.2)", color: "#c7d5e0" }}
