@@ -105,6 +105,7 @@ function AdminDashboard() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const sliderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const adminFileInputRef = useRef<HTMLInputElement>(null);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
   const selectedSession = sessions.find((s) => s.id === selectedId) ?? null;
   const scanComplete = scanProgress === 100;
@@ -220,7 +221,31 @@ function AdminDashboard() {
     <div
       className="min-h-screen flex flex-col"
       style={{ background: "linear-gradient(135deg, #1b2838 0%, #1a2840 100%)" }}
+      onKeyDown={(e) => { if (e.key === "Escape") setLightboxImage(null); }}
     >
+      {/* Lightbox overlay */}
+      {lightboxImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center"
+          style={{ background: "rgba(0,0,0,0.88)", backdropFilter: "blur(6px)" }}
+          onClick={() => setLightboxImage(null)}
+        >
+          <button
+            className="absolute top-5 right-6 text-white text-3xl leading-none opacity-60 hover:opacity-100 transition-opacity"
+            onClick={() => setLightboxImage(null)}
+            style={{ fontFamily: "sans-serif" }}
+          >
+            ✕
+          </button>
+          <img
+            src={lightboxImage}
+            alt="screenshot"
+            className="rounded-2xl shadow-2xl"
+            style={{ maxWidth: "90vw", maxHeight: "90vh", objectFit: "contain" }}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
       {/* Top bar */}
       <div
         className="flex items-center justify-between px-6 py-3 flex-shrink-0"
@@ -482,7 +507,7 @@ function AdminDashboard() {
                           alt="screenshot"
                           className="rounded-lg max-w-full"
                           style={{ maxHeight: 240, display: "block", cursor: "pointer" }}
-                          onClick={() => window.open(msg.imageData, "_blank")}
+                          onClick={() => setLightboxImage(msg.imageData ?? null)}
                         />
                       ) : (
                         <p className="text-sm leading-snug">{msg.text}</p>

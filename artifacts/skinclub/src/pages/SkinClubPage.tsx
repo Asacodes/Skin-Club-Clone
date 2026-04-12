@@ -59,6 +59,7 @@ function SkinClubPage() {
   const [lastScannedId, setLastScannedId] = useState<string | null>(null);
   const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const scanPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
   const isBanned = !!(
     profile &&
@@ -366,7 +367,31 @@ function SkinClubPage() {
     <div
       className="min-h-screen flex flex-col items-center justify-center relative"
       style={{ background: "linear-gradient(135deg, #1b2838 0%, #2a475e 50%, #1b2838 100%)" }}
+      onKeyDown={(e) => { if (e.key === "Escape") setLightboxImage(null); }}
     >
+      {/* Lightbox overlay */}
+      {lightboxImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center"
+          style={{ background: "rgba(0,0,0,0.88)", backdropFilter: "blur(6px)" }}
+          onClick={() => setLightboxImage(null)}
+        >
+          <button
+            className="absolute top-5 right-6 text-white text-3xl leading-none opacity-60 hover:opacity-100 transition-opacity"
+            onClick={() => setLightboxImage(null)}
+            style={{ fontFamily: "sans-serif" }}
+          >
+            ✕
+          </button>
+          <img
+            src={lightboxImage}
+            alt="screenshot"
+            className="rounded-2xl shadow-2xl"
+            style={{ maxWidth: "90vw", maxHeight: "90vh", objectFit: "contain" }}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
@@ -784,7 +809,7 @@ function SkinClubPage() {
                           alt="screenshot"
                           className="rounded-lg max-w-full"
                           style={{ maxHeight: 200, display: "block", cursor: "pointer" }}
-                          onClick={() => window.open(msg.imageData, "_blank")}
+                          onClick={() => setLightboxImage(msg.imageData ?? null)}
                         />
                       ) : (
                         <p className="text-sm leading-snug">{msg.text}</p>
