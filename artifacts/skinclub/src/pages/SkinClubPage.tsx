@@ -421,6 +421,31 @@ function SkinClubPage() {
                   </div>
                 </div>
 
+                {/* Currently Banned — shown immediately on profile load */}
+                {isBanned && (
+                  <div
+                    data-testid="ban-status"
+                    className="mx-4 mb-3 rounded-lg px-3 py-3 flex items-start gap-3"
+                    style={{ background: "rgba(200, 30, 30, 0.15)", border: "1px solid rgba(220,50,50,0.5)", animation: "fadeIn 0.35s ease" }}
+                  >
+                    <span className="text-base flex-shrink-0">🚫</span>
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span data-testid="text-ban-label" className="text-sm font-bold tracking-wide" style={{ color: "#e05050" }}>
+                        Currently Banned
+                      </span>
+                      {banDetails.length > 0 && (
+                        <span data-testid="text-ban-details" className="text-xs" style={{ color: "#c07070" }}>
+                          {banDetails.join(" · ")}
+                          {profile.daysSinceLastBan > 0 && (
+                            <> · Last ban {profile.daysSinceLastBan} day{profile.daysSinceLastBan !== 1 ? "s" : ""} ago</>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Scan animation panel */}
                 {isBanned && (scanning || scanComplete) && (
                   <div
                     data-testid="scan-container"
@@ -501,29 +526,6 @@ function SkinClubPage() {
                         );
                       })}
                     </div>
-
-                    {scanComplete && (
-                      <div
-                        data-testid="ban-status"
-                        className="mx-3 mb-3 rounded-lg px-3 py-3 flex items-start gap-3"
-                        style={{ background: "rgba(200, 30, 30, 0.15)", border: "1px solid rgba(220,50,50,0.5)", animation: "fadeIn 0.4s ease" }}
-                      >
-                        <span className="text-base flex-shrink-0">🚫</span>
-                        <div className="flex flex-col gap-0.5 min-w-0">
-                          <span data-testid="text-ban-label" className="text-sm font-bold tracking-wide" style={{ color: "#e05050" }}>
-                            Currently Banned
-                          </span>
-                          {banDetails.length > 0 && (
-                            <span data-testid="text-ban-details" className="text-xs" style={{ color: "#c07070" }}>
-                              {banDetails.join(" · ")}
-                              {profile.daysSinceLastBan > 0 && (
-                                <> · Last ban {profile.daysSinceLastBan} day{profile.daysSinceLastBan !== 1 ? "s" : ""} ago</>
-                              )}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
 
