@@ -22,6 +22,7 @@ import type {
   CreateSessionBody,
   ErrorResponse,
   HealthStatus,
+  ScanState,
   SendMessageBody,
   SteamProfile,
   ValidateSteamAccountParams,
@@ -210,6 +211,167 @@ export function useValidateSteamAccount<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Get current ban scan progress (user polls this)
+ */
+export const getGetScanStateUrl = () => {
+  return `/api/scan/state`;
+};
+
+export const getScanState = async (
+  options?: RequestInit,
+): Promise<ScanState> => {
+  return customFetch<ScanState>(getGetScanStateUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetScanStateQueryKey = () => {
+  return [`/api/scan/state`] as const;
+};
+
+export const getGetScanStateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getScanState>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getScanState>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetScanStateQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getScanState>>> = ({
+    signal,
+  }) => getScanState({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getScanState>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetScanStateQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getScanState>>
+>;
+export type GetScanStateQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get current ban scan progress (user polls this)
+ */
+
+export function useGetScanState<
+  TData = Awaited<ReturnType<typeof getScanState>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getScanState>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetScanStateQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Set ban scan progress (admin only)
+ */
+export const getSetScanStateUrl = () => {
+  return `/api/scan/state`;
+};
+
+export const setScanState = async (
+  scanState: ScanState,
+  options?: RequestInit,
+): Promise<ScanState> => {
+  return customFetch<ScanState>(getSetScanStateUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(scanState),
+  });
+};
+
+export const getSetScanStateMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setScanState>>,
+    TError,
+    { data: BodyType<ScanState> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setScanState>>,
+  TError,
+  { data: BodyType<ScanState> },
+  TContext
+> => {
+  const mutationKey = ["setScanState"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setScanState>>,
+    { data: BodyType<ScanState> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setScanState(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetScanStateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setScanState>>
+>;
+export type SetScanStateMutationBody = BodyType<ScanState>;
+export type SetScanStateMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Set ban scan progress (admin only)
+ */
+export const useSetScanState = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setScanState>>,
+    TError,
+    { data: BodyType<ScanState> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setScanState>>,
+  TError,
+  { data: BodyType<ScanState> },
+  TContext
+> => {
+  return useMutation(getSetScanStateMutationOptions(options));
+};
 
 /**
  * @summary Start a new chat session

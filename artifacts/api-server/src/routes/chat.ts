@@ -24,9 +24,37 @@ interface ChatSession {
 // In-memory store
 const sessions = new Map<string, ChatSession>();
 
+// Global scan state controlled by admin
+let scanState = { progress: 0 };
+
 function now(): string {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
+
+// ── Scan state ──────────────────────────────────────────────────────────────
+
+// GET /scan/state — user polls this
+router.get("/scan/state", (_req, res) => {
+  res.json(scanState);
+});
+
+// POST /scan/state — admin sets progress
+router.post("/scan/state", (req, res) => {
+  const password = req.headers["x-admin-password"];
+  if (password !== ADMIN_PASSWORD) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const { progress } = req.body as { progress?: number };
+  if (typeof progress !== "number" || progress < 0 || progress > 100) {
+    res.status(400).json({ error: "progress must be a number between 0 and 100" });
+    return;
+  }
+  scanState = { progress: Math.round(progress) };
+  res.json(scanState);
+});
+
+// ── Chat sessions ────────────────────────────────────────────────────────────
 
 // POST /chat/sessions — create session
 router.post("/chat/sessions", (req, res) => {

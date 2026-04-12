@@ -68,6 +68,14 @@ export interface SendMessageBody {
   text: string;
 }
 
+export interface ScanState {
+  /**
+   * @minimum 0
+   * @maximum 100
+   */
+  progress: number;
+}
+
 export interface ErrorResponse {
   error: string;
 }

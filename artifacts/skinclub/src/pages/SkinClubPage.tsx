@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useValidateSteamAccount } from "@workspace/api-client-react";
 
@@ -41,12 +41,8 @@ function SkinClubPage() {
     { query: { enabled: !!submittedInput } }
   );
 
-  const [scanning, setScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
-  const [scanStep, setScanStep] = useState(0);
-  const [scanComplete, setScanComplete] = useState(false);
-  const [lastScannedId, setLastScannedId] = useState<string | null>(null);
-  const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const scanPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const isBanned = !!(
     profile &&
@@ -56,54 +52,39 @@ function SkinClubPage() {
       profile.numberOfGameBans > 0)
   );
 
-  const startScan = useCallback(() => {
-    setScanProgress(0);
-    setScanStep(0);
-    setScanComplete(false);
-    setScanning(true);
+  const scanComplete = scanProgress === 100;
+  const scanning = scanProgress > 0 && scanProgress < 100;
+  const scanStep = Math.min(
+    Math.floor((scanProgress / 100) * (SCAN_STEPS.length - 1)),
+    SCAN_STEPS.length - 1
+  );
 
-    let progress = 0;
-    if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
-
-    scanIntervalRef.current = setInterval(() => {
-      progress += Math.random() * 4 + 1.5;
-      if (progress >= 100) {
-        progress = 100;
-        clearInterval(scanIntervalRef.current!);
-        setScanProgress(100);
-        setScanComplete(true);
-        setScanning(false);
-      } else {
-        setScanProgress(Math.floor(progress));
-        setScanStep(Math.floor((progress / 100) * (SCAN_STEPS.length - 1)));
-      }
-    }, 60);
-  }, []);
-
+  // Poll server scan state whenever a banned profile is loaded
   useEffect(() => {
-    if (profile && isBanned && profile.steamid !== lastScannedId) {
-      setLastScannedId(profile.steamid);
-      startScan();
-    }
-    if (profile && !isBanned) {
-      setScanComplete(false);
-      setScanning(false);
+    if (!isBanned || !profile) {
+      if (scanPollRef.current) clearInterval(scanPollRef.current);
       setScanProgress(0);
+      return;
     }
-  }, [profile, isBanned, lastScannedId, startScan]);
-
-  useEffect(() => {
-    return () => {
-      if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
+    const poll = async () => {
+      try {
+        const res = await fetch(`${BASE}/api/scan/state`);
+        if (res.ok) {
+          const data = await res.json();
+          setScanProgress(data.progress ?? 0);
+        }
+      } catch {}
     };
-  }, []);
+    poll();
+    scanPollRef.current = setInterval(poll, 500);
+    return () => {
+      if (scanPollRef.current) clearInterval(scanPollRef.current);
+    };
+  }, [isBanned, profile?.steamid]);
 
   const handleValidate = () => {
     if (!steamInput.trim()) return;
-    setScanComplete(false);
-    setScanning(false);
     setScanProgress(0);
-    setLastScannedId(null);
     setSubmittedInput(steamInput.trim());
   };
 

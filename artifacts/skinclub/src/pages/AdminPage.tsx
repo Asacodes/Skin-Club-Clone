@@ -67,7 +67,11 @@ export default function AdminPage() {
               onKeyDown={(e) => e.key === "Enter" && handleLogin()}
               placeholder="Password"
               className="rounded-lg px-3 py-2 text-sm outline-none w-full"
-              style={{ background: "rgba(255,255,255,0.05)", border: `1px solid ${authError ? "rgba(220,50,50,0.5)" : "rgba(102,192,244,0.2)"}`, color: "#c7d5e0" }}
+              style={{
+                background: "rgba(255,255,255,0.05)",
+                border: `1px solid ${authError ? "rgba(220,50,50,0.5)" : "rgba(102,192,244,0.2)"}`,
+                color: "#c7d5e0",
+              }}
               autoFocus
             />
             {authError && (
@@ -94,19 +98,28 @@ function AdminDashboard() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [replyInput, setReplyInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [scanProgress, setScanProgress] = useState(0);
+  const [scanSyncing, setScanSyncing] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const sliderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const selectedSession = sessions.find((s) => s.id === selectedId) ?? null;
+  const scanComplete = scanProgress === 100;
+
+  // Fetch remote scan state on mount
+  useEffect(() => {
+    fetch(`${BASE}/api/scan/state`)
+      .then((r) => r.json())
+      .then((d) => setScanProgress(d.progress ?? 0))
+      .catch(() => {});
+  }, []);
 
   const fetchSessions = async () => {
     try {
       const res = await fetch(`${BASE}/api/chat/sessions`, {
         headers: { "x-admin-password": ADMIN_PASSWORD },
       });
-      if (res.ok) {
-        const data: ChatSession[] = await res.json();
-        setSessions(data);
-      }
+      if (res.ok) setSessions(await res.json());
     } catch {}
   };
 
@@ -119,6 +132,25 @@ function AdminDashboard() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [selectedSession?.messages.length]);
+
+  // Push scan progress to server (debounced so dragging is smooth)
+  const pushScanProgress = (value: number) => {
+    setScanProgress(value);
+    if (sliderDebounceRef.current) clearTimeout(sliderDebounceRef.current);
+    sliderDebounceRef.current = setTimeout(async () => {
+      setScanSyncing(true);
+      try {
+        await fetch(`${BASE}/api/scan/state`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-admin-password": ADMIN_PASSWORD },
+          body: JSON.stringify({ progress: value }),
+        });
+      } catch {}
+      setScanSyncing(false);
+    }, 80);
+  };
+
+  const resetScan = () => pushScanProgress(0);
 
   const handleReply = async () => {
     if (!replyInput.trim() || !selectedId || sending) return;
@@ -138,6 +170,21 @@ function AdminDashboard() {
 
   const totalUnread = sessions.reduce((sum, s) => sum + s.unreadByAgent, 0);
 
+  const scanSteps = [
+    "Connecting to Steam network...",
+    "Retrieving account records...",
+    "Scanning VAC database...",
+    "Checking community restrictions...",
+    "Verifying game ban history...",
+    "Analyzing trade & economy status...",
+    "Cross-referencing ban records...",
+    "Compiling results...",
+  ];
+  const currentStep = Math.min(
+    Math.floor((scanProgress / 100) * (scanSteps.length - 1)),
+    scanSteps.length - 1
+  );
+
   return (
     <div
       className="min-h-screen flex flex-col"
@@ -156,10 +203,7 @@ function AdminDashboard() {
         </div>
         <div className="flex items-center gap-3">
           {totalUnread > 0 && (
-            <span
-              className="px-2 py-0.5 rounded-full text-xs font-bold"
-              style={{ background: "#e05050", color: "#fff" }}
-            >
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ background: "#e05050", color: "#fff" }}>
               {totalUnread} unread
             </span>
           )}
@@ -168,23 +212,120 @@ function AdminDashboard() {
       </div>
 
       <div className="flex flex-1 overflow-hidden" style={{ height: "calc(100vh - 49px)" }}>
-        {/* Session list */}
+        {/* Left sidebar */}
         <div
           className="w-72 flex-shrink-0 overflow-y-auto flex flex-col"
           style={{ background: "rgba(18, 26, 36, 0.97)", borderRight: "1px solid rgba(102,192,244,0.12)" }}
         >
+          {/* ── Ban Scan Control ── */}
           <div
-            className="px-4 py-3 flex-shrink-0"
-            style={{ borderBottom: "1px solid rgba(102,192,244,0.1)" }}
+            className="px-4 py-4 flex-shrink-0"
+            style={{ borderBottom: "1px solid rgba(102,192,244,0.12)" }}
           >
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#8f98a0" }}>
+                Ban Scan Control
+              </p>
+              {scanSyncing && (
+                <span className="text-xs" style={{ color: "#66c0f4" }}>syncing…</span>
+              )}
+            </div>
+
+            {/* Progress display */}
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-mono" style={{ color: scanComplete ? "#5cc473" : "#e05050" }}>
+                {scanComplete ? "✓ Scan Complete" : scanProgress === 0 ? "Ready" : "Scanning..."}
+              </span>
+              <span
+                className="text-lg font-bold font-mono"
+                style={{ color: scanComplete ? "#5cc473" : "#66c0f4" }}
+              >
+                {scanProgress}%
+              </span>
+            </div>
+
+            {/* Progress bar (visual) */}
+            <div className="relative h-2 rounded-full mb-3 overflow-hidden" style={{ background: "rgba(255,255,255,0.07)" }}>
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${scanProgress}%`,
+                  background: scanComplete
+                    ? "linear-gradient(90deg, #27ae60, #5cc473)"
+                    : "linear-gradient(90deg, #c0392b, #e05050)",
+                  boxShadow: scanProgress > 0 && !scanComplete ? "0 0 8px rgba(220,50,50,0.5)" : scanComplete ? "0 0 8px rgba(92,196,115,0.4)" : "none",
+                  transition: "width 0.08s linear",
+                }}
+              />
+            </div>
+
+            {/* Slider */}
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={scanProgress}
+              onChange={(e) => pushScanProgress(Number(e.target.value))}
+              className="w-full"
+              style={{ accentColor: scanComplete ? "#5cc473" : "#e05050", cursor: "pointer" }}
+            />
+
+            {/* Step log preview */}
+            <div className="mt-2 rounded-lg overflow-hidden" style={{ background: "rgba(0,0,0,0.3)", border: "1px solid rgba(180,30,30,0.2)" }}>
+              <div className="px-2 py-1.5 flex flex-col gap-0.5" style={{ maxHeight: 120, overflowY: "auto" }}>
+                {scanSteps.map((step, i) => {
+                  const threshold = Math.floor((i / (scanSteps.length - 1)) * 100);
+                  const visible = scanProgress >= threshold;
+                  const active = currentStep === i && !scanComplete;
+                  return (
+                    <div
+                      key={i}
+                      className="flex items-center gap-1.5 text-xs font-mono"
+                      style={{
+                        opacity: visible ? 1 : 0.2,
+                        color: active ? "#ff9090" : visible ? "#804040" : "#3a2020",
+                        transition: "opacity 0.2s",
+                      }}
+                    >
+                      <span style={{ color: visible && !active ? "#c0392b" : "#804040" }}>
+                        {visible && !active ? "✓" : active ? "›" : "·"}
+                      </span>
+                      {step}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex gap-2 mt-2">
+              <button
+                onClick={resetScan}
+                className="flex-1 rounded-lg py-1.5 text-xs font-medium transition-opacity"
+                style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", color: "#8f98a0" }}
+              >
+                Reset to 0%
+              </button>
+              <button
+                onClick={() => pushScanProgress(100)}
+                className="flex-1 rounded-lg py-1.5 text-xs font-medium transition-opacity"
+                style={{ background: "rgba(92,196,115,0.12)", border: "1px solid rgba(92,196,115,0.25)", color: "#5cc473" }}
+              >
+                Complete (100%)
+              </button>
+            </div>
+          </div>
+
+          {/* Session list header */}
+          <div className="px-4 py-3 flex-shrink-0" style={{ borderBottom: "1px solid rgba(102,192,244,0.1)" }}>
             <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#8f98a0" }}>
               Active Sessions ({sessions.length})
             </p>
           </div>
+
           {sessions.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center px-4 text-center">
+            <div className="flex-1 flex items-center justify-center px-4 text-center py-8">
               <p className="text-xs" style={{ color: "#8f98a0" }}>
-                No active sessions yet. Waiting for users to start a chat.
+                No active sessions yet.
               </p>
             </div>
           ) : (
@@ -222,9 +363,7 @@ function AdminDashboard() {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs truncate mt-0.5" style={{ color: "#8f98a0" }}>
-                      {session.steamId}
-                    </p>
+                    <p className="text-xs truncate mt-0.5" style={{ color: "#8f98a0" }}>{session.steamId}</p>
                     {session.messages.length > 0 && (
                       <p className="text-xs truncate mt-0.5" style={{ color: "#66778a" }}>
                         {session.messages[session.messages.length - 1].text}
@@ -249,7 +388,6 @@ function AdminDashboard() {
             </div>
           ) : (
             <>
-              {/* Session header */}
               <div
                 className="px-5 py-3 flex-shrink-0 flex items-center gap-3"
                 style={{ background: "rgba(15, 22, 33, 0.8)", borderBottom: "1px solid rgba(102,192,244,0.12)" }}
@@ -269,7 +407,6 @@ function AdminDashboard() {
                 </span>
               </div>
 
-              {/* Messages */}
               <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
                 {selectedSession.messages.map((msg, i) => (
                   <div key={msg.id ?? i} className={`flex ${msg.from === "agent" ? "justify-end" : "justify-start"}`}>
@@ -296,7 +433,6 @@ function AdminDashboard() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Reply box */}
               <div
                 className="px-5 py-3 flex gap-2 flex-shrink-0"
                 style={{ background: "rgba(15,22,33,0.8)", borderTop: "1px solid rgba(102,192,244,0.12)" }}
@@ -323,6 +459,11 @@ function AdminDashboard() {
           )}
         </div>
       </div>
+
+      <style>{`
+        input[type=range] { height: 6px; }
+        input[type=range]::-webkit-slider-thumb { width: 18px; height: 18px; }
+      `}</style>
     </div>
   );
 }

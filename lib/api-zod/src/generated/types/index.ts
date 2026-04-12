@@ -12,6 +12,7 @@ export * from "./chatSession";
 export * from "./createSessionBody";
 export * from "./errorResponse";
 export * from "./healthStatus";
+export * from "./scanState";
 export * from "./sendMessageBody";
 export * from "./sendMessageBodyFrom";
 export * from "./steamProfile";

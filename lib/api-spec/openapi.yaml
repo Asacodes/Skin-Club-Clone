@@ -59,6 +59,48 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /scan/state:
+    get:
+      operationId: getScanState
+      tags: [chat]
+      summary: Get current ban scan progress (user polls this)
+      responses:
+        "200":
+          description: Scan state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanState"
+    post:
+      operationId: setScanState
+      tags: [chat]
+      summary: Set ban scan progress (admin only)
+      parameters:
+        - name: x-admin-password
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScanState"
+      responses:
+        "200":
+          description: Updated scan state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanState"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /chat/sessions:
     post:
       operationId: createChatSession
@@ -278,6 +320,16 @@ components:
       required:
         - from
         - text
+
+    ScanState:
+      type: object
+      properties:
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+      required:
+        - progress
 
     ErrorResponse:
       type: object

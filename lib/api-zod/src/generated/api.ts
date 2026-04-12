@@ -39,6 +39,46 @@ export const ValidateSteamAccountResponse = zod.object({
 });
 
 /**
+ * @summary Get current ban scan progress (user polls this)
+ */
+export const getScanStateResponseProgressMin = 0;
+export const getScanStateResponseProgressMax = 100;
+
+export const GetScanStateResponse = zod.object({
+  progress: zod
+    .number()
+    .min(getScanStateResponseProgressMin)
+    .max(getScanStateResponseProgressMax),
+});
+
+/**
+ * @summary Set ban scan progress (admin only)
+ */
+export const SetScanStateHeader = zod.object({
+  "x-admin-password": zod.string(),
+});
+
+export const setScanStateBodyProgressMin = 0;
+export const setScanStateBodyProgressMax = 100;
+
+export const SetScanStateBody = zod.object({
+  progress: zod
+    .number()
+    .min(setScanStateBodyProgressMin)
+    .max(setScanStateBodyProgressMax),
+});
+
+export const setScanStateResponseProgressMin = 0;
+export const setScanStateResponseProgressMax = 100;
+
+export const SetScanStateResponse = zod.object({
+  progress: zod
+    .number()
+    .min(setScanStateResponseProgressMin)
+    .max(setScanStateResponseProgressMax),
+});
+
+/**
  * @summary Start a new chat session
  */
 export const CreateChatSessionBody = zod.object({
