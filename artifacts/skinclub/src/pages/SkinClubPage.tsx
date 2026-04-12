@@ -293,6 +293,11 @@ function SkinClubPage() {
                       alt={profile.personaname}
                       className="w-14 h-14 rounded-lg shadow-lg"
                       style={{ border: `2px solid ${isBanned ? "rgba(220,50,50,0.5)" : "rgba(102,192,244,0.4)"}`, transition: "border-color 0.4s ease" }}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).onerror = null;
+                        (e.currentTarget as HTMLImageElement).src =
+                          "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='6' fill='%23213147'/%3E%3Ccircle cx='32' cy='26' r='12' fill='%234a6b8a'/%3E%3Cellipse cx='32' cy='52' rx='20' ry='14' fill='%234a6b8a'/%3E%3C/svg%3E";
+                      }}
                     />
                     {isBanned && (
                       <div
@@ -311,9 +316,9 @@ function SkinClubPage() {
                       <div className="text-xs truncate" style={{ color: "#8f98a0" }}>{profile.realname}</div>
                     )}
                     <div className="flex items-center gap-1 mt-0.5">
-                      <span className="inline-block w-2 h-2 rounded-full" style={{ background: personaStates[profile.personastate]?.color ?? "#8f98a0" }} />
-                      <span className="text-xs" style={{ color: personaStates[profile.personastate]?.color ?? "#8f98a0" }}>
-                        {personaStates[profile.personastate]?.label ?? "Unknown"}
+                      <span className="inline-block w-2 h-2 rounded-full" style={{ background: (personaStates[profile.personastate] ?? personaStates[0]).color }} />
+                      <span className="text-xs" style={{ color: (personaStates[profile.personastate] ?? personaStates[0]).color }}>
+                        {(personaStates[profile.personastate] ?? personaStates[0]).label}
                       </span>
                     </div>
                   </div>
