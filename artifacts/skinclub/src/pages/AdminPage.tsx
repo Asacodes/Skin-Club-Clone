@@ -635,8 +635,8 @@ function AdminDashboard() {
                         </p>
                       )}
                     </div>
-                    {/* ⋯ menu button — outside bubble, to the right */}
-                    {!isEditing && (
+                    {/* ⋯ menu button — only on user messages */}
+                    {!isEditing && msg.from === "user" && (
                       <div className="relative flex-shrink-0 self-center">
                         <button
                           onClick={(e) => { e.stopPropagation(); setMenuMsgId(menuMsgId === msg.id ? null : (msg.id ?? null)); }}
