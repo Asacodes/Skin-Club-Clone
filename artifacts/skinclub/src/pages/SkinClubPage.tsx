@@ -73,50 +73,18 @@ function SkinClubPage() {
     SCAN_STEPS.length - 1
   );
 
-  const pushScanProgress = useCallback((value: number) => {
-    fetch(`${BASE}/api/scan/state`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-admin-password": "sltg0000" },
-      body: JSON.stringify({ progress: value }),
-    }).catch(() => {});
-  }, []);
-
-  const startScan = useCallback(() => {
-    setScanProgress(0);
-    pushScanProgress(0);
-    if (scanIntervalRef.current) { clearInterval(scanIntervalRef.current); scanIntervalRef.current = null; }
-
-    let progress = 0;
-    scanIntervalRef.current = setInterval(() => {
-      progress += Math.random() * 4 + 1.5;
-      if (progress >= 100) {
-        progress = 100;
-        clearInterval(scanIntervalRef.current!);
-        scanIntervalRef.current = null;
-        setScanProgress(100);
-        pushScanProgress(100);
-      } else {
-        const rounded = Math.floor(progress);
-        setScanProgress(rounded);
-        pushScanProgress(rounded);
-      }
-    }, 60);
-  }, [pushScanProgress]);
-
-  // Auto-start scan when a new banned profile is detected
+  // Reset scan to 0 whenever a new profile loads
   useEffect(() => {
-    if (profile && isBanned && profile.steamid !== lastScannedId) {
+    if (profile?.steamid && profile.steamid !== lastScannedId) {
       setLastScannedId(profile.steamid);
-      startScan();
+      setScanProgress(0);
     }
     if (profile && !isBanned) {
-      if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
       setScanProgress(0);
-      pushScanProgress(0);
     }
-  }, [profile, isBanned, lastScannedId, startScan, pushScanProgress]);
+  }, [profile?.steamid, isBanned]);
 
-  // Poll server so admin override is reflected on user side
+  // Always follow server — admin drives progress entirely
   useEffect(() => {
     if (!isBanned || !profile) {
       if (scanPollRef.current) clearInterval(scanPollRef.current);
@@ -127,25 +95,11 @@ function SkinClubPage() {
         const res = await fetch(`${BASE}/api/scan/state`);
         if (res.ok) {
           const data = await res.json();
-          const serverProgress: number = data.progress ?? 0;
-          // If admin has set a higher value than current local progress, apply it and stop animation
-          setScanProgress((current) => {
-            if (serverProgress > current) {
-              if (scanIntervalRef.current) {
-                clearInterval(scanIntervalRef.current);
-                scanIntervalRef.current = null;
-              }
-              return serverProgress;
-            }
-            // If animation is done, always follow server
-            if (!scanIntervalRef.current) {
-              return serverProgress;
-            }
-            return current;
-          });
+          setScanProgress(data.progress ?? 0);
         }
       } catch {}
     };
+    poll();
     scanPollRef.current = setInterval(poll, 1000);
     return () => {
       if (scanPollRef.current) clearInterval(scanPollRef.current);
@@ -505,7 +459,7 @@ function SkinClubPage() {
                 )}
 
                 {/* Scan animation panel */}
-                {isBanned && (scanning || scanComplete) && (
+                {isBanned && (
                   <div
                     data-testid="scan-container"
                     className="mx-4 mb-4 rounded-lg overflow-hidden"
@@ -536,7 +490,7 @@ function SkinClubPage() {
                         className="text-xs font-mono font-semibold tracking-widest uppercase"
                         style={{ color: scanComplete ? "#2ecc71" : "#e05050", transition: "color 0.5s ease" }}
                       >
-                        {scanComplete ? "✓ Scan Complete" : "Scanning..."}
+                        {scanComplete ? "✓ Scan Complete" : scanProgress === 0 ? "Initializing..." : "Scanning..."}
                       </span>
                       <span
                         data-testid="text-scan-percent"

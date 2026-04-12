@@ -28,8 +28,16 @@ localPort = 8081
 externalPort = 80
 
 [[ports]]
+localPort = 8082
+externalPort = 3002
+
+[[ports]]
 localPort = 22726
 externalPort = 3001
+
+[[ports]]
+localPort = 22727
+externalPort = 3003
 
 [userenv]
 
