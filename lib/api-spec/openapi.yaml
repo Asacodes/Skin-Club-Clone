@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: steam
+    description: Steam operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /steam/validate:
+    get:
+      operationId: validateSteamAccount
+      tags: [steam]
+      summary: Validate and look up a Steam account
+      description: Accepts a SteamID64, vanity URL, or full profile link and returns profile info
+      parameters:
+        - name: input
+          in: query
+          required: true
+          schema:
+            type: string
+          description: SteamID64, vanity URL, or full Steam profile link
+      responses:
+        "200":
+          description: Steam profile info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteamProfile"
+        "404":
+          description: Profile not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +67,35 @@ components:
           type: string
       required:
         - status
-
+    SteamProfile:
+      type: object
+      properties:
+        steamid:
+          type: string
+        personaname:
+          type: string
+        profileurl:
+          type: string
+        avatarfull:
+          type: string
+        personastate:
+          type: integer
+        realname:
+          type: string
+        loccountrycode:
+          type: string
+        timecreated:
+          type: integer
+      required:
+        - steamid
+        - personaname
+        - profileurl
+        - avatarfull
+        - personastate
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

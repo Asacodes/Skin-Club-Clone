@@ -30,3 +30,8 @@ externalPort = 80
 [[ports]]
 localPort = 22726
 externalPort = 3001
+
+[userenv]
+
+[userenv.shared]
+STEAM_API_KEY = "F10F4016E4067AD5C250BA28184E838D"

@@ -1,4 +1,16 @@
 import { useState, useRef, useEffect } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useValidateSteamAccount } from "@workspace/api-client-react";
+
+const queryClient = new QueryClient();
+
+export default function SkinClubPageWrapper() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SkinClubPage />
+    </QueryClientProvider>
+  );
+}
 
 interface ChatMessage {
   from: "user" | "agent";
@@ -10,10 +22,14 @@ function getCurrentTime(): string {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-export default function SkinClubPage() {
+function SkinClubPage() {
   const [steamInput, setSteamInput] = useState("");
-  const [validating, setValidating] = useState(false);
-  const [validationResult, setValidationResult] = useState<null | { valid: boolean; message: string }>(null);
+  const [submittedInput, setSubmittedInput] = useState<string | null>(null);
+
+  const { data: profile, isLoading, error } = useValidateSteamAccount(
+    { input: submittedInput ?? "" },
+    { query: { enabled: !!submittedInput } }
+  );
 
   const [chatOpen, setChatOpen] = useState(false);
   const [chatName, setChatName] = useState("");
@@ -39,15 +55,7 @@ export default function SkinClubPage() {
 
   const handleValidate = () => {
     if (!steamInput.trim()) return;
-    setValidating(true);
-    setValidationResult(null);
-    setTimeout(() => {
-      setValidating(false);
-      setValidationResult({
-        valid: true,
-        message: "Steam account validated successfully.",
-      });
-    }, 1800);
+    setSubmittedInput(steamInput.trim());
   };
 
   const handleStartChat = () => {
@@ -84,6 +92,16 @@ export default function SkinClubPage() {
     }, 1200);
   };
 
+  const personaStates: Record<number, { label: string; color: string }> = {
+    0: { label: "Offline", color: "#8f98a0" },
+    1: { label: "Online", color: "#5cc473" },
+    2: { label: "Busy", color: "#e05050" },
+    3: { label: "Away", color: "#e4a520" },
+    4: { label: "Snooze", color: "#e4a520" },
+    5: { label: "Looking to Trade", color: "#5bb8f5" },
+    6: { label: "Looking to Play", color: "#5bb8f5" },
+  };
+
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center relative"
@@ -101,10 +119,7 @@ export default function SkinClubPage() {
       />
 
       {/* Steam Validator Card */}
-      <div
-        className="relative z-10 w-full max-w-md mx-auto px-4"
-        style={{ marginBottom: "2rem" }}
-      >
+      <div className="relative z-10 w-full max-w-md mx-auto px-4" style={{ marginBottom: "2rem" }}>
         <div
           className="rounded-xl overflow-hidden shadow-2xl"
           style={{
@@ -151,33 +166,143 @@ export default function SkinClubPage() {
               <button
                 data-testid="button-validate"
                 onClick={handleValidate}
-                disabled={validating}
+                disabled={isLoading}
                 className="rounded-lg px-4 py-2 text-sm font-medium transition-opacity disabled:opacity-60"
                 style={{
                   background: "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)",
                   color: "#fff",
                   border: "1px solid rgba(102,192,244,0.4)",
-                  cursor: validating ? "not-allowed" : "pointer",
+                  cursor: isLoading ? "not-allowed" : "pointer",
+                  whiteSpace: "nowrap",
                 }}
               >
-                {validating ? "Checking..." : "Validate"}
+                {isLoading ? "Checking..." : "Validate"}
               </button>
             </div>
 
-            {/* Validation result */}
-            {validationResult && (
+            {/* Error state */}
+            {error && (
               <div
-                data-testid="text-validation-result"
+                data-testid="text-validation-error"
                 className="mt-3 px-4 py-3 rounded-lg text-sm"
                 style={{
-                  background: validationResult.valid
-                    ? "rgba(92, 196, 115, 0.12)"
-                    : "rgba(220, 50, 50, 0.12)",
-                  border: `1px solid ${validationResult.valid ? "rgba(92,196,115,0.3)" : "rgba(220,50,50,0.3)"}`,
-                  color: validationResult.valid ? "#5cc473" : "#e05050",
+                  background: "rgba(220, 50, 50, 0.12)",
+                  border: "1px solid rgba(220,50,50,0.3)",
+                  color: "#e05050",
                 }}
               >
-                {validationResult.message}
+                {(error as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Profile not found. Please check the input and try again."}
+              </div>
+            )}
+
+            {/* Profile result */}
+            {profile && !error && (
+              <div
+                data-testid="card-steam-profile"
+                className="mt-4 rounded-xl overflow-hidden"
+                style={{
+                  background: "rgba(42,71,94,0.35)",
+                  border: "1px solid rgba(102,192,244,0.2)",
+                }}
+              >
+                {/* Profile banner-like bg */}
+                <div
+                  className="relative h-14"
+                  style={{
+                    background: "linear-gradient(135deg, rgba(42,71,94,0.8), rgba(26,45,62,0.8))",
+                  }}
+                />
+                {/* Avatar + info */}
+                <div className="px-4 pb-4 -mt-8 flex items-end gap-3">
+                  <img
+                    data-testid="img-avatar"
+                    src={profile.avatarfull}
+                    alt={profile.personaname}
+                    className="w-14 h-14 rounded-lg shadow-lg flex-shrink-0"
+                    style={{ border: "2px solid rgba(102,192,244,0.4)" }}
+                  />
+                  <div className="pb-1 min-w-0">
+                    <div
+                      data-testid="text-personaname"
+                      className="font-semibold text-base truncate"
+                      style={{ color: "#c7d5e0" }}
+                    >
+                      {profile.personaname}
+                    </div>
+                    {profile.realname && (
+                      <div className="text-xs truncate" style={{ color: "#8f98a0" }}>
+                        {profile.realname}
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <span
+                        className="inline-block w-2 h-2 rounded-full"
+                        style={{
+                          background: personaStates[profile.personastate]?.color ?? "#8f98a0",
+                        }}
+                      />
+                      <span className="text-xs" style={{ color: personaStates[profile.personastate]?.color ?? "#8f98a0" }}>
+                        {personaStates[profile.personastate]?.label ?? "Unknown"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Details row */}
+                <div
+                  className="px-4 pb-4 pt-0 flex flex-wrap gap-3"
+                  style={{ borderTop: "1px solid rgba(102,192,244,0.1)" }}
+                >
+                  {/* SteamID */}
+                  <div className="flex flex-col gap-0.5 mt-3">
+                    <span className="text-xs uppercase tracking-wider" style={{ color: "#8f98a0" }}>
+                      Steam ID
+                    </span>
+                    <span
+                      data-testid="text-steamid"
+                      className="text-xs font-mono font-medium"
+                      style={{ color: "#66c0f4" }}
+                    >
+                      {profile.steamid}
+                    </span>
+                  </div>
+                  {profile.loccountrycode && (
+                    <div className="flex flex-col gap-0.5 mt-3">
+                      <span className="text-xs uppercase tracking-wider" style={{ color: "#8f98a0" }}>
+                        Country
+                      </span>
+                      <span className="text-xs font-medium" style={{ color: "#c7d5e0" }}>
+                        {profile.loccountrycode}
+                      </span>
+                    </div>
+                  )}
+                  {profile.timecreated && (
+                    <div className="flex flex-col gap-0.5 mt-3">
+                      <span className="text-xs uppercase tracking-wider" style={{ color: "#8f98a0" }}>
+                        Member Since
+                      </span>
+                      <span className="text-xs font-medium" style={{ color: "#c7d5e0" }}>
+                        {new Date(profile.timecreated * 1000).getFullYear()}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex flex-col gap-0.5 mt-3 ml-auto">
+                    <a
+                      href={profile.profileurl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="link-profile-url"
+                      className="text-xs px-3 py-1 rounded-md transition-opacity hover:opacity-80"
+                      style={{
+                        background: "rgba(102,192,244,0.15)",
+                        border: "1px solid rgba(102,192,244,0.25)",
+                        color: "#66c0f4",
+                      }}
+                    >
+                      View Profile ↗
+                    </a>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -249,17 +374,13 @@ export default function SkinClubPage() {
                 setChatSteamId("");
               }}
               className="w-7 h-7 rounded-full flex items-center justify-center text-lg transition-colors"
-              style={{
-                color: "#8f98a0",
-                background: "rgba(255,255,255,0.05)",
-              }}
+              style={{ color: "#8f98a0", background: "rgba(255,255,255,0.05)" }}
             >
               ✕
             </button>
           </div>
 
           {!chatStarted ? (
-            /* Pre-chat form */
             <div className="px-4 py-4 flex flex-col gap-3">
               <p className="text-xs" style={{ color: "#8f98a0" }}>
                 Please enter your details to connect with a Steam Support agent.
@@ -305,7 +426,6 @@ export default function SkinClubPage() {
               </button>
             </div>
           ) : (
-            /* Chat messages area */
             <div className="flex flex-col flex-1 overflow-hidden">
               <div
                 className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-2"
@@ -346,7 +466,6 @@ export default function SkinClubPage() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Chat input */}
               <div
                 className="flex gap-2 px-3 py-3 flex-shrink-0"
                 style={{ borderTop: "1px solid rgba(102,192,244,0.12)" }}

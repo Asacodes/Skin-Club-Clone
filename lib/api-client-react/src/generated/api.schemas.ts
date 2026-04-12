@@ -8,3 +8,25 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface SteamProfile {
+  steamid: string;
+  personaname: string;
+  profileurl: string;
+  avatarfull: string;
+  personastate: number;
+  realname?: string;
+  loccountrycode?: string;
+  timecreated?: number;
+}
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export type ValidateSteamAccountParams = {
+  /**
+   * SteamID64, vanity URL, or full Steam profile link
+   */
+  input: string;
+};

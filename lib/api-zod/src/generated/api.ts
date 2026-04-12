@@ -14,3 +14,24 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Accepts a SteamID64, vanity URL, or full profile link and returns profile info
+ * @summary Validate and look up a Steam account
+ */
+export const ValidateSteamAccountQueryParams = zod.object({
+  input: zod.coerce
+    .string()
+    .describe("SteamID64, vanity URL, or full Steam profile link"),
+});
+
+export const ValidateSteamAccountResponse = zod.object({
+  steamid: zod.string(),
+  personaname: zod.string(),
+  profileurl: zod.string(),
+  avatarfull: zod.string(),
+  personastate: zod.number(),
+  realname: zod.string().optional(),
+  loccountrycode: zod.string().optional(),
+  timecreated: zod.number().optional(),
+});
