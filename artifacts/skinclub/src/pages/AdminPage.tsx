@@ -567,33 +567,10 @@ function AdminDashboard() {
                   return (
                   <div
                     key={msg.id ?? i}
-                    className={`flex items-end gap-1 group ${msg.from === "agent" ? "flex-row-reverse" : "flex-row"}`}
+                    className={`flex group ${msg.from === "agent" ? "justify-end" : "justify-start"}`}
                   >
-                    {/* Action buttons — appear on hover */}
-                    {!isEditing && (
-                      <div className={`opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-0.5 flex-shrink-0 ${msg.from === "agent" ? "items-end" : "items-start"}`}>
-                        {canEdit && (
-                          <button
-                            onClick={() => { setEditingMsgId(msg.id ?? null); setEditingText(msg.text); }}
-                            title="Edit message"
-                            className="rounded p-1 hover:bg-blue-500/20"
-                            style={{ color: "#66c0f4" }}
-                          >
-                            <EditIcon className="w-3 h-3" />
-                          </button>
-                        )}
-                        <button
-                          onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
-                          title="Delete message"
-                          className="rounded p-1 hover:bg-red-500/20"
-                          style={{ color: "#ef4444" }}
-                        >
-                          <TrashIcon className="w-3 h-3" />
-                        </button>
-                      </div>
-                    )}
                     <div
-                      className="max-w-[70%] rounded-xl px-3 py-2"
+                      className="relative max-w-[70%] rounded-xl px-3 py-2"
                       style={{
                         background: msg.from === "agent"
                           ? "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)"
@@ -602,6 +579,29 @@ function AdminDashboard() {
                         border: msg.from === "agent" ? "none" : "1px solid rgba(102,192,244,0.15)",
                       }}
                     >
+                      {/* Hover action buttons — inside bubble top-right */}
+                      {!isEditing && (
+                        <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-0.5">
+                          {canEdit && (
+                            <button
+                              onClick={() => { setEditingMsgId(msg.id ?? null); setEditingText(msg.text); }}
+                              title="Edit message"
+                              className="rounded p-0.5 hover:bg-black/20"
+                              style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.8)" : "#66c0f4" }}
+                            >
+                              <EditIcon className="w-3 h-3" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
+                            title="Delete message"
+                            className="rounded p-0.5 hover:bg-black/20"
+                            style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.8)" : "#ef4444" }}
+                          >
+                            <TrashIcon className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
                       <p className="text-xs font-semibold mb-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
                         {msg.from === "agent" ? "You (Support)" : selectedSession.name}
                       </p>
