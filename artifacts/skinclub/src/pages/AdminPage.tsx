@@ -152,6 +152,17 @@ function AdminDashboard() {
 
   const resetScan = () => pushScanProgress(0);
 
+  const handleDelete = async (sessionId: string) => {
+    try {
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}`, {
+        method: "DELETE",
+        headers: { "x-admin-password": ADMIN_PASSWORD },
+      });
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      if (selectedId === sessionId) setSelectedId(null);
+    } catch {}
+  };
+
   const handleReply = async () => {
     if (!replyInput.trim() || !selectedId || sending) return;
     const text = replyInput.trim();
@@ -333,44 +344,57 @@ function AdminDashboard() {
               .slice()
               .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
               .map((session) => (
-                <button
+                <div
                   key={session.id}
-                  onClick={() => setSelectedId(session.id)}
-                  className="w-full text-left px-4 py-3 flex items-start gap-3 transition-colors"
+                  className="group relative flex items-start transition-colors"
                   style={{
                     background: selectedId === session.id ? "rgba(42,71,94,0.6)" : "transparent",
                     borderBottom: "1px solid rgba(102,192,244,0.07)",
                     borderLeft: selectedId === session.id ? "2px solid #66c0f4" : "2px solid transparent",
                   }}
                 >
-                  <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
-                    style={{ background: "rgba(102,192,244,0.15)", color: "#66c0f4" }}
+                  <button
+                    onClick={() => setSelectedId(session.id)}
+                    className="flex-1 text-left px-4 py-3 flex items-start gap-3 min-w-0"
                   >
-                    {session.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-sm font-medium truncate" style={{ color: "#c7d5e0" }}>
-                        {session.name}
-                      </span>
-                      {session.unreadByAgent > 0 && (
-                        <span
-                          className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold"
-                          style={{ background: "#e05050", color: "#fff" }}
-                        >
-                          {session.unreadByAgent}
+                    <div
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
+                      style={{ background: "rgba(102,192,244,0.15)", color: "#66c0f4" }}
+                    >
+                      {session.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-sm font-medium truncate" style={{ color: "#c7d5e0" }}>
+                          {session.name}
                         </span>
+                        {session.unreadByAgent > 0 && (
+                          <span
+                            className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold"
+                            style={{ background: "#e05050", color: "#fff" }}
+                          >
+                            {session.unreadByAgent}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs truncate mt-0.5" style={{ color: "#8f98a0" }}>{session.steamId}</p>
+                      {session.messages.length > 0 && (
+                        <p className="text-xs truncate mt-0.5" style={{ color: "#66778a" }}>
+                          {session.messages[session.messages.length - 1].text}
+                        </p>
                       )}
                     </div>
-                    <p className="text-xs truncate mt-0.5" style={{ color: "#8f98a0" }}>{session.steamId}</p>
-                    {session.messages.length > 0 && (
-                      <p className="text-xs truncate mt-0.5" style={{ color: "#66778a" }}>
-                        {session.messages[session.messages.length - 1].text}
-                      </p>
-                    )}
-                  </div>
-                </button>
+                  </button>
+                  {/* Delete / kick button */}
+                  <button
+                    onClick={(e) => { e.stopPropagation(); handleDelete(session.id); }}
+                    title="Delete conversation"
+                    className="self-center mr-2 rounded p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                    style={{ color: "#e05050", background: "rgba(220,50,50,0.12)", flexShrink: 0 }}
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                  </button>
+                </div>
               ))
           )}
         </div>
@@ -405,6 +429,15 @@ function AdminDashboard() {
                 <span className="ml-auto text-xs" style={{ color: "#66778a" }}>
                   {new Date(selectedSession.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </span>
+                <button
+                  onClick={() => handleDelete(selectedSession.id)}
+                  title="Delete conversation"
+                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ml-3 transition-opacity hover:opacity-80"
+                  style={{ background: "rgba(220,50,50,0.15)", border: "1px solid rgba(220,50,50,0.3)", color: "#e05050" }}
+                >
+                  <TrashIcon className="w-3.5 h-3.5" />
+                  Delete
+                </button>
               </div>
 
               <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
@@ -472,6 +505,14 @@ function ShieldIcon({ className, style }: { className?: string; style?: React.CS
   return (
     <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
       <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
+    </svg>
+  );
+}
+
+function TrashIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M9 3v1H4v2h1v13a2 2 0 002 2h10a2 2 0 002-2V6h1V4h-5V3H9zm0 5h2v9H9V8zm4 0h2v9h-2V8z" />
     </svg>
   );
 }

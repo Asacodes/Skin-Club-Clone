@@ -102,6 +102,21 @@ router.get("/chat/sessions/:sessionId", (req, res) => {
   res.json(session);
 });
 
+// DELETE /chat/sessions/:sessionId — admin kicks/deletes a session
+router.delete("/chat/sessions/:sessionId", (req, res) => {
+  const password = req.headers["x-admin-password"];
+  if (password !== ADMIN_PASSWORD) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const existed = sessions.delete(req.params.sessionId);
+  if (!existed) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+  res.json({ ok: true });
+});
+
 // POST /chat/sessions/:sessionId/messages — send message
 router.post("/chat/sessions/:sessionId/messages", (req, res) => {
   const session = sessions.get(req.params.sessionId);

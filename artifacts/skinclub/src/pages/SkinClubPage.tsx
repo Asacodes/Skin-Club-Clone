@@ -140,6 +140,7 @@ function SkinClubPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
+  const [sessionKicked, setSessionKicked] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const autoStartedForRef = useRef<string | null>(null);
@@ -225,6 +226,11 @@ function SkinClubPage() {
         if (res.ok) {
           const data = await res.json();
           setMessages(data.messages ?? []);
+        } else if (res.status === 404) {
+          // Admin deleted this session
+          setSessionKicked(true);
+          localStorage.removeItem(STORAGE_KEY);
+          if (pollRef.current) clearInterval(pollRef.current);
         }
       } catch {}
     };
@@ -276,6 +282,7 @@ function SkinClubPage() {
     setChatName("");
     setChatSteamId("");
     setSessionId(null);
+    setSessionKicked(false);
     autoStartedForRef.current = null;
     localStorage.removeItem(STORAGE_KEY);
   };
@@ -725,6 +732,16 @@ function SkinClubPage() {
                     </div>
                   </div>
                 ))}
+                {sessionKicked && (
+                  <div className="flex justify-center my-1">
+                    <span
+                      className="text-xs px-3 py-1 rounded-full"
+                      style={{ background: "rgba(220,50,50,0.15)", border: "1px solid rgba(220,50,50,0.25)", color: "#e05050" }}
+                    >
+                      This session has been closed by support.
+                    </span>
+                  </div>
+                )}
                 <div ref={messagesEndRef} />
               </div>
               <div className="flex gap-2 px-3 py-3 flex-shrink-0" style={{ borderTop: "1px solid rgba(102,192,244,0.12)" }}>
@@ -732,21 +749,22 @@ function SkinClubPage() {
                   data-testid="input-chat-message"
                   type="text"
                   value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
-                  placeholder="Send a message..."
-                  className="flex-1 rounded-lg px-3 py-2 text-sm outline-none"
+                  onChange={(e) => !sessionKicked && setChatInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && !sessionKicked && handleSendMessage()}
+                  placeholder={sessionKicked ? "Session closed" : "Send a message..."}
+                  disabled={sessionKicked}
+                  className="flex-1 rounded-lg px-3 py-2 text-sm outline-none disabled:opacity-40"
                   style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(102,192,244,0.2)", color: "#c7d5e0" }}
                 />
                 <button
                   data-testid="button-send-message"
                   onClick={handleSendMessage}
-                  disabled={!chatInput.trim()}
+                  disabled={!chatInput.trim() || sessionKicked}
                   className="rounded-lg px-3 py-2 text-sm font-medium transition-opacity disabled:opacity-50"
                   style={{
                     background: "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)",
                     color: "#fff",
-                    cursor: !chatInput.trim() ? "not-allowed" : "pointer",
+                    cursor: (!chatInput.trim() || sessionKicked) ? "not-allowed" : "pointer",
                   }}
                 >
                   Send
