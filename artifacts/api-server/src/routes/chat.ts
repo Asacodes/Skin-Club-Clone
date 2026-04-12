@@ -149,6 +149,19 @@ router.post("/chat/sessions/:sessionId/messages/:messageId/deny-delete", (req, r
   res.json({ ok: true });
 });
 
+// POST /chat/sessions/:sessionId/messages/:messageId/restore — admin restores a soft-deleted message
+router.post("/chat/sessions/:sessionId/messages/:messageId/restore", (req, res) => {
+  const password = req.headers["x-admin-password"];
+  if (password !== ADMIN_PASSWORD) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const session = sessions.get(req.params.sessionId);
+  if (!session) { res.status(404).json({ error: "Session not found" }); return; }
+  const msg = session.messages.find((m) => m.id === req.params.messageId);
+  if (!msg) { res.status(404).json({ error: "Message not found" }); return; }
+  msg.deletedByUser = false;
+  msg.deleteRequested = false;
+  res.json({ ok: true });
+});
+
 // DELETE /chat/sessions/:sessionId/messages/:messageId — admin deletes a single message
 router.delete("/chat/sessions/:sessionId/messages/:messageId", (req, res) => {
   const password = req.headers["x-admin-password"];

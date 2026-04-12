@@ -253,6 +253,22 @@ function AdminDashboard() {
     } catch {}
   };
 
+  const handleRestoreMessage = async (sessionId: string, messageId: string) => {
+    try {
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/restore`, {
+        method: "POST",
+        headers: { "x-admin-password": ADMIN_PASSWORD },
+      });
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId
+            ? { ...s, messages: s.messages.map((m) => m.id === messageId ? { ...m, deletedByUser: false, deleteRequested: false } : m) }
+            : s
+        )
+      );
+    } catch {}
+  };
+
   const handleSaveEdit = async (sessionId: string, messageId: string) => {
     const text = editingText.trim();
     if (!text) return;
@@ -636,7 +652,14 @@ function AdminDashboard() {
                         </div>
                       )}
                       {msg.deletedByUser ? (
-                        <p className="text-sm italic" style={{ color: "#6b7280" }}>🗑 Message deleted by client</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm italic flex-1" style={{ color: "#6b7280" }}>🗑 Message deleted by client</p>
+                          <button
+                            onClick={() => handleRestoreMessage(selectedSession.id, msg.id!)}
+                            className="text-xs px-2 py-0.5 rounded font-semibold flex-shrink-0 hover:opacity-80 transition-opacity"
+                            style={{ background: "rgba(102,192,244,0.15)", border: "1px solid rgba(102,192,244,0.3)", color: "#66c0f4" }}
+                          >↩ Restore</button>
+                        </div>
                       ) : isEditing ? (
                         <div className="flex flex-col gap-1">
                           <textarea
