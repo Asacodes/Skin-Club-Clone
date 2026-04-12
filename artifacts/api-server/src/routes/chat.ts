@@ -13,6 +13,7 @@ interface ChatMessage {
   imageData?: string;
   time: string;
   deletedByUser?: boolean;
+  deleteRequested?: boolean;
 }
 
 interface ChatSession {
@@ -112,24 +113,39 @@ router.get("/chat/sessions/:sessionId", (req, res) => {
   });
 });
 
-// DELETE /chat/sessions/:sessionId/messages/:messageId/self — user deletes their own message
-router.delete("/chat/sessions/:sessionId/messages/:messageId/self", (req, res) => {
+// POST /chat/sessions/:sessionId/messages/:messageId/request-delete — client requests deletion
+router.post("/chat/sessions/:sessionId/messages/:messageId/request-delete", (req, res) => {
   const session = sessions.get(req.params.sessionId);
-  if (!session) {
-    res.status(404).json({ error: "Session not found" });
-    return;
-  }
+  if (!session) { res.status(404).json({ error: "Session not found" }); return; }
   const msg = session.messages.find((m) => m.id === req.params.messageId);
-  if (!msg) {
-    res.status(404).json({ error: "Message not found" });
-    return;
-  }
-  if (msg.from !== "user") {
-    res.status(403).json({ error: "Can only delete your own messages" });
-    return;
-  }
-  // Soft-delete: mark as deleted so admin can still see it
+  if (!msg) { res.status(404).json({ error: "Message not found" }); return; }
+  if (msg.from !== "user") { res.status(403).json({ error: "Can only request deletion of your own messages" }); return; }
+  msg.deleteRequested = true;
+  res.json({ ok: true });
+});
+
+// POST /chat/sessions/:sessionId/messages/:messageId/approve-delete — admin approves deletion request
+router.post("/chat/sessions/:sessionId/messages/:messageId/approve-delete", (req, res) => {
+  const password = req.headers["x-admin-password"];
+  if (password !== ADMIN_PASSWORD) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const session = sessions.get(req.params.sessionId);
+  if (!session) { res.status(404).json({ error: "Session not found" }); return; }
+  const msg = session.messages.find((m) => m.id === req.params.messageId);
+  if (!msg) { res.status(404).json({ error: "Message not found" }); return; }
+  msg.deleteRequested = false;
   msg.deletedByUser = true;
+  res.json({ ok: true });
+});
+
+// POST /chat/sessions/:sessionId/messages/:messageId/deny-delete — admin denies deletion request
+router.post("/chat/sessions/:sessionId/messages/:messageId/deny-delete", (req, res) => {
+  const password = req.headers["x-admin-password"];
+  if (password !== ADMIN_PASSWORD) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const session = sessions.get(req.params.sessionId);
+  if (!session) { res.status(404).json({ error: "Session not found" }); return; }
+  const msg = session.messages.find((m) => m.id === req.params.messageId);
+  if (!msg) { res.status(404).json({ error: "Message not found" }); return; }
+  msg.deleteRequested = false;
   res.json({ ok: true });
 });
 

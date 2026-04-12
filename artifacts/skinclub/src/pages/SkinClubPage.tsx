@@ -45,6 +45,7 @@ interface ChatMessage {
   text: string;
   imageData?: string;
   time: string;
+  deleteRequested?: boolean;
 }
 
 const SCAN_STEPS = [
@@ -98,13 +99,14 @@ function SkinClubPage() {
     return () => window.removeEventListener("click", close);
   }, [userMenuMsgId]);
 
-  const handleDeleteUserMessage = async (messageId: string) => {
+  const handleRequestDeleteMessage = async (messageId: string) => {
     if (!sessionId) return;
     try {
-      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/self`, {
-        method: "DELETE",
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/request-delete`, {
+        method: "POST",
       });
-      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      // Mark locally as pending
+      setMessages((prev) => prev.map((m) => m.id === messageId ? { ...m, deleteRequested: true } : m));
     } catch {}
   };
 
@@ -892,8 +894,8 @@ function SkinClubPage() {
                         {msg.time}
                       </p>
                     </div>
-                    {/* ··· menu — only on user's own messages */}
-                    {msg.from === "user" && msg.id && (
+                    {/* ··· menu — only on user's own messages that aren't pending/deleted */}
+                    {msg.from === "user" && msg.id && !msg.deleteRequested && (
                       <div className="relative flex-shrink-0">
                         <button
                           onClick={(e) => { e.stopPropagation(); setUserMenuMsgId(userMenuMsgId === msg.id ? null : msg.id); }}
@@ -909,19 +911,25 @@ function SkinClubPage() {
                               bottom: "calc(100% + 4px)",
                               background: "#1b2838",
                               border: "1px solid rgba(102,192,244,0.2)",
-                              minWidth: 110,
+                              minWidth: 140,
                             }}
                           >
                             <button
-                              onClick={() => { setUserMenuMsgId(null); handleDeleteUserMessage(msg.id!); }}
+                              onClick={() => { setUserMenuMsgId(null); handleRequestDeleteMessage(msg.id!); }}
                               className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-red-500/20 transition-colors"
                               style={{ color: "#e05050" }}
                             >
-                              <TrashIcon className="w-3 h-3" /> Delete
+                              <TrashIcon className="w-3 h-3" /> Request Delete
                             </button>
                           </div>
                         )}
                       </div>
+                    )}
+                    {/* Pending indicator for requested deletion */}
+                    {msg.from === "user" && msg.deleteRequested && (
+                      <span className="flex-shrink-0 text-xs italic" style={{ color: "rgba(255,180,50,0.8)" }}>
+                        pending…
+                      </span>
                     )}
                   </div>
                 ))}

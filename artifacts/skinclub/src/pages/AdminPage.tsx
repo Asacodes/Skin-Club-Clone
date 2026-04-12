@@ -35,6 +35,7 @@ interface ChatMessage {
   imageData?: string;
   time: string;
   deletedByUser?: boolean;
+  deleteRequested?: boolean;
 }
 
 interface ChatSession {
@@ -214,6 +215,38 @@ function AdminDashboard() {
         prev.map((s) =>
           s.id === sessionId
             ? { ...s, messages: s.messages.filter((m) => m.id !== messageId) }
+            : s
+        )
+      );
+    } catch {}
+  };
+
+  const handleApproveDelete = async (sessionId: string, messageId: string) => {
+    try {
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/approve-delete`, {
+        method: "POST",
+        headers: { "x-admin-password": ADMIN_PASSWORD },
+      });
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId
+            ? { ...s, messages: s.messages.map((m) => m.id === messageId ? { ...m, deleteRequested: false, deletedByUser: true } : m) }
+            : s
+        )
+      );
+    } catch {}
+  };
+
+  const handleDenyDelete = async (sessionId: string, messageId: string) => {
+    try {
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/deny-delete`, {
+        method: "POST",
+        headers: { "x-admin-password": ADMIN_PASSWORD },
+      });
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId
+            ? { ...s, messages: s.messages.map((m) => m.id === messageId ? { ...m, deleteRequested: false } : m) }
             : s
         )
       );
@@ -498,6 +531,15 @@ function AdminDashboard() {
                         <span className="text-sm font-medium truncate" style={{ color: "#c7d5e0" }}>
                           {session.name}
                         </span>
+                        {session.messages.filter((m) => m.deleteRequested && !m.deletedByUser).length > 0 && (
+                          <span
+                            className="flex-shrink-0 rounded-full px-1.5 h-5 flex items-center justify-center text-xs font-bold"
+                            style={{ background: "rgba(245,166,35,0.25)", border: "1px solid rgba(245,166,35,0.5)", color: "#f5a623" }}
+                            title="Pending delete requests"
+                          >
+                            {session.messages.filter((m) => m.deleteRequested && !m.deletedByUser).length} del
+                          </span>
+                        )}
                         {session.unreadByAgent > 0 && (
                           <span
                             className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold"
@@ -578,6 +620,21 @@ function AdminDashboard() {
                       <p className="text-xs font-semibold mb-1" style={{ color: msg.deletedByUser ? "#6b7280" : msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
                         {msg.from === "agent" ? "You (Support)" : selectedSession.name}
                       </p>
+                      {msg.deleteRequested && !msg.deletedByUser && (
+                        <div className="mb-2 flex items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: "rgba(255,160,30,0.12)", border: "1px solid rgba(255,160,30,0.3)" }}>
+                          <span className="text-xs font-medium flex-1" style={{ color: "#f5a623" }}>⏳ Client requested deletion</span>
+                          <button
+                            onClick={() => handleApproveDelete(selectedSession.id, msg.id!)}
+                            className="text-xs px-2 py-0.5 rounded font-semibold hover:opacity-80 transition-opacity"
+                            style={{ background: "rgba(80,200,80,0.2)", border: "1px solid rgba(80,200,80,0.4)", color: "#5cc85c" }}
+                          >✓ Approve</button>
+                          <button
+                            onClick={() => handleDenyDelete(selectedSession.id, msg.id!)}
+                            className="text-xs px-2 py-0.5 rounded font-semibold hover:opacity-80 transition-opacity"
+                            style={{ background: "rgba(220,50,50,0.15)", border: "1px solid rgba(220,50,50,0.3)", color: "#e05050" }}
+                          >✕ Deny</button>
+                        </div>
+                      )}
                       {msg.deletedByUser ? (
                         <p className="text-sm italic" style={{ color: "#6b7280" }}>🗑 Message deleted by client</p>
                       ) : isEditing ? (
