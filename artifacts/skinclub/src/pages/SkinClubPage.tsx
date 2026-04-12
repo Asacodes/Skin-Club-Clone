@@ -228,7 +228,7 @@ function SkinClubPage() {
         body: JSON.stringify({ from: "user", text: autoMsg }),
       });
       // Refresh so the auto-message appears immediately
-      const refreshed = await fetch(`${BASE}/api/chat/sessions/${data.id}`);
+      const refreshed = await fetch(`${BASE}/api/chat/sessions/${data.id}`, { cache: "no-store" });
       if (refreshed.ok) {
         const rd = await refreshed.json();
         setMessages(rd.messages ?? []);
@@ -258,7 +258,7 @@ function SkinClubPage() {
       autoStartedForRef.current = steamId;
 
       // Verify session still exists on server
-      fetch(`${BASE}/api/chat/sessions/${sid}`)
+      fetch(`${BASE}/api/chat/sessions/${sid}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!data) {
@@ -333,7 +333,7 @@ function SkinClubPage() {
 
     const poll = async () => {
       try {
-        const res = await fetch(`${BASE}/api/chat/sessions/${sessionId}`);
+        const res = await fetch(`${BASE}/api/chat/sessions/${sessionId}`, { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           setMessages(data.messages ?? []);
