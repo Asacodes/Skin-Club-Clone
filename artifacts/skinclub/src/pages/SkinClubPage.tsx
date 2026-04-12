@@ -154,6 +154,14 @@ function SkinClubPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // Auto-fill chat form when a profile is loaded
+  useEffect(() => {
+    if (profile && !chatStarted) {
+      setChatName(profile.personaname);
+      setChatSteamId(profile.steamid);
+    }
+  }, [profile?.steamid]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
