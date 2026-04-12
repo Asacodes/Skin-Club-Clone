@@ -31,7 +31,7 @@ paths:
       operationId: validateSteamAccount
       tags: [steam]
       summary: Validate and look up a Steam account
-      description: Accepts a SteamID64, vanity URL, or full profile link and returns profile info
+      description: Accepts a SteamID64, vanity URL, or full profile link and returns profile info with ban status
       parameters:
         - name: input
           in: query
@@ -86,12 +86,30 @@ components:
           type: string
         timecreated:
           type: integer
+        vacBanned:
+          type: boolean
+        communityBanned:
+          type: boolean
+        numberOfVacBans:
+          type: integer
+        numberOfGameBans:
+          type: integer
+        daysSinceLastBan:
+          type: integer
+        economyBan:
+          type: string
       required:
         - steamid
         - personaname
         - profileurl
         - avatarfull
         - personastate
+        - vacBanned
+        - communityBanned
+        - numberOfVacBans
+        - numberOfGameBans
+        - daysSinceLastBan
+        - economyBan
     ErrorResponse:
       type: object
       properties:

@@ -15,4 +15,10 @@ export interface SteamProfile {
   realname?: string;
   loccountrycode?: string;
   timecreated?: number;
+  vacBanned: boolean;
+  communityBanned: boolean;
+  numberOfVacBans: number;
+  numberOfGameBans: number;
+  daysSinceLastBan: number;
+  economyBan: string;
 }

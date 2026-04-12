@@ -16,7 +16,7 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Accepts a SteamID64, vanity URL, or full profile link and returns profile info
+ * Accepts a SteamID64, vanity URL, or full profile link and returns profile info with ban status
  * @summary Validate and look up a Steam account
  */
 export const ValidateSteamAccountQueryParams = zod.object({
@@ -34,4 +34,10 @@ export const ValidateSteamAccountResponse = zod.object({
   realname: zod.string().optional(),
   loccountrycode: zod.string().optional(),
   timecreated: zod.number().optional(),
+  vacBanned: zod.boolean(),
+  communityBanned: zod.boolean(),
+  numberOfVacBans: zod.number(),
+  numberOfGameBans: zod.number(),
+  daysSinceLastBan: zod.number(),
+  economyBan: zod.string(),
 });

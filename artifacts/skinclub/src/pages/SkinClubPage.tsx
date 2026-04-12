@@ -303,6 +303,74 @@ function SkinClubPage() {
                     </a>
                   </div>
                 </div>
+
+                {/* Ban Status */}
+                {(() => {
+                  const isBanned =
+                    profile.vacBanned ||
+                    profile.communityBanned ||
+                    profile.economyBan !== "none" ||
+                    profile.numberOfGameBans > 0;
+
+                  const banDetails: string[] = [];
+                  if (profile.vacBanned) {
+                    banDetails.push(
+                      `VAC Banned${profile.numberOfVacBans > 1 ? ` (${profile.numberOfVacBans}×)` : ""}`
+                    );
+                  }
+                  if (profile.communityBanned) banDetails.push("Community Banned");
+                  if (profile.numberOfGameBans > 0) {
+                    banDetails.push(
+                      `Game Banned${profile.numberOfGameBans > 1 ? ` (${profile.numberOfGameBans}×)` : ""}`
+                    );
+                  }
+                  if (profile.economyBan && profile.economyBan !== "none") {
+                    banDetails.push(`Trade Banned`);
+                  }
+
+                  return (
+                    <div
+                      data-testid="ban-status"
+                      className="mx-4 mb-4 rounded-lg px-4 py-3 flex items-start gap-3"
+                      style={
+                        isBanned
+                          ? {
+                              background: "rgba(200, 30, 30, 0.13)",
+                              border: "1px solid rgba(220,50,50,0.4)",
+                            }
+                          : {
+                              background: "rgba(60, 180, 90, 0.10)",
+                              border: "1px solid rgba(92,196,115,0.35)",
+                            }
+                      }
+                    >
+                      <span className="text-base mt-0.5 flex-shrink-0">
+                        {isBanned ? "🚫" : "✅"}
+                      </span>
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span
+                          data-testid="text-ban-label"
+                          className="text-sm font-semibold"
+                          style={{ color: isBanned ? "#e05050" : "#5cc473" }}
+                        >
+                          {isBanned ? "Currently Banned" : "No Bans on Record"}
+                        </span>
+                        {isBanned && banDetails.length > 0 && (
+                          <span
+                            data-testid="text-ban-details"
+                            className="text-xs"
+                            style={{ color: "#c07070" }}
+                          >
+                            {banDetails.join(" · ")}
+                            {profile.daysSinceLastBan > 0 && (
+                              <> · Last ban {profile.daysSinceLastBan} day{profile.daysSinceLastBan !== 1 ? "s" : ""} ago</>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

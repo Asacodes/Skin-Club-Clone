@@ -106,7 +106,7 @@ export function useHealthCheck<
 }
 
 /**
- * Accepts a SteamID64, vanity URL, or full profile link and returns profile info
+ * Accepts a SteamID64, vanity URL, or full profile link and returns profile info with ban status
  * @summary Validate and look up a Steam account
  */
 export const getValidateSteamAccountUrl = (
