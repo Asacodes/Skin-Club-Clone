@@ -147,6 +147,44 @@ function SkinClubPage() {
 
   const STORAGE_KEY = "sc_live_session";
 
+  // Shared helper: create a fresh chat session and send the auto-message
+  const startNewSession = async (personaname: string, steamid: string, isBanned: boolean) => {
+    try {
+      const res = await fetch(`${BASE}/api/chat/sessions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: personaname, steamId: steamid }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setSessionId(data.id);
+      setMessages(data.messages ?? []);
+      setChatStarted(true);
+      setChatOpen(true);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        sessionId: data.id,
+        chatName: personaname,
+        chatSteamId: steamid,
+        steamInput: steamid,
+      }));
+      // Auto-send opening message from user
+      const autoMsg = isBanned
+        ? `Hello, I need help with my account. I've been notified that my Steam account (${steamid}) has received a ban and I would like to appeal it.`
+        : `Hello, I need assistance with my Steam account (${steamid}).`;
+      await fetch(`${BASE}/api/chat/sessions/${data.id}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from: "user", text: autoMsg }),
+      });
+      // Refresh so the auto-message appears immediately
+      const refreshed = await fetch(`${BASE}/api/chat/sessions/${data.id}`);
+      if (refreshed.ok) {
+        const rd = await refreshed.json();
+        setMessages(rd.messages ?? []);
+      }
+    } catch {}
+  };
+
   // On mount: restore saved session if one exists
   useEffect(() => {
     try {
@@ -155,24 +193,41 @@ function SkinClubPage() {
       const { sessionId: sid, chatName: name, chatSteamId: steamId, steamInput: input } = JSON.parse(saved);
       if (!sid) return;
 
-      // Reload the profile and mark session as already started
-      autoStartedForRef.current = steamId;
+      // Reload the profile so it appears on screen
       setSteamInput(input ?? steamId);
       setSubmittedInput(input ?? steamId);
       setChatName(name);
       setChatSteamId(steamId);
+      // Block auto-start effect until we know if the old session is alive
+      autoStartedForRef.current = steamId;
 
       // Verify session still exists on server
       fetch(`${BASE}/api/chat/sessions/${sid}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (!data) { localStorage.removeItem(STORAGE_KEY); return; }
+          if (!data) {
+            // Session gone — clear storage and unblock auto-start
+            localStorage.removeItem(STORAGE_KEY);
+            autoStartedForRef.current = null;
+            // If the profile is already loaded, kick off a new session manually
+            // The auto-start effect can't re-fire on its own since deps haven't changed
+            // so we trigger it by clearing submittedInput briefly and resetting
+            setSubmittedInput(null);
+            setTimeout(() => setSubmittedInput(input ?? steamId), 50);
+            return;
+          }
+          // Session is alive — restore it
           setSessionId(sid);
           setMessages(data.messages ?? []);
           setChatStarted(true);
           setChatOpen(true);
         })
-        .catch(() => localStorage.removeItem(STORAGE_KEY));
+        .catch(() => {
+          localStorage.removeItem(STORAGE_KEY);
+          autoStartedForRef.current = null;
+          setSubmittedInput(null);
+          setTimeout(() => setSubmittedInput(input ?? steamId), 50);
+        });
     } catch {}
   }, []);
 
@@ -187,45 +242,8 @@ function SkinClubPage() {
     setChatSteamId(profile.steamid);
     setChatOpen(true);
 
-    // Auto-create the session, then send an automatic opening message
-    (async () => {
-      try {
-        const res = await fetch(`${BASE}/api/chat/sessions`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: profile.personaname, steamId: profile.steamid }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setSessionId(data.id);
-          setMessages(data.messages ?? []);
-          setChatStarted(true);
-          // Persist to localStorage
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            sessionId: data.id,
-            chatName: profile.personaname,
-            chatSteamId: profile.steamid,
-            steamInput: profile.steamid,
-          }));
-          // Auto-send opening message from user
-          const isBannedProfile = profile.vacBanned || profile.numberOfGameBans > 0;
-          const autoMsg = isBannedProfile
-            ? `Hello, I need help with my account. I've been notified that my Steam account (${profile.steamid}) has received a ban and I would like to appeal it.`
-            : `Hello, I need assistance with my Steam account (${profile.steamid}).`;
-          await fetch(`${BASE}/api/chat/sessions/${data.id}/messages`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ from: "user", text: autoMsg }),
-          });
-          // Refresh messages to show the auto-sent message immediately
-          const refreshed = await fetch(`${BASE}/api/chat/sessions/${data.id}`);
-          if (refreshed.ok) {
-            const refreshedData = await refreshed.json();
-            setMessages(refreshedData.messages ?? []);
-          }
-        }
-      } catch {}
-    })();
+    const isBanned = profile.vacBanned || profile.numberOfGameBans > 0;
+    startNewSession(profile.personaname, profile.steamid, isBanned);
   }, [profile?.steamid]);
 
   useEffect(() => {
