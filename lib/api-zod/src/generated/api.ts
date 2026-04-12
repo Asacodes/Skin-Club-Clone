@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -16,13 +15,10 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Accepts a SteamID64, vanity URL, or full profile link and returns profile info with ban status
  * @summary Validate and look up a Steam account
  */
 export const ValidateSteamAccountQueryParams = zod.object({
-  input: zod.coerce
-    .string()
-    .describe("SteamID64, vanity URL, or full Steam profile link"),
+  input: zod.coerce.string(),
 });
 
 export const ValidateSteamAccountResponse = zod.object({
@@ -40,4 +36,94 @@ export const ValidateSteamAccountResponse = zod.object({
   numberOfGameBans: zod.number(),
   daysSinceLastBan: zod.number(),
   economyBan: zod.string(),
+});
+
+/**
+ * @summary Start a new chat session
+ */
+export const CreateChatSessionBody = zod.object({
+  name: zod.string(),
+  steamId: zod.string(),
+});
+
+export const CreateChatSessionResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  steamId: zod.string(),
+  createdAt: zod.string(),
+  messages: zod.array(
+    zod.object({
+      id: zod.string(),
+      from: zod.enum(["user", "agent"]),
+      text: zod.string(),
+      time: zod.string(),
+    }),
+  ),
+  unreadByAgent: zod.number(),
+});
+
+/**
+ * @summary List all chat sessions (admin)
+ */
+export const ListChatSessionsHeader = zod.object({
+  "x-admin-password": zod.string(),
+});
+
+export const ListChatSessionsResponseItem = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  steamId: zod.string(),
+  createdAt: zod.string(),
+  messages: zod.array(
+    zod.object({
+      id: zod.string(),
+      from: zod.enum(["user", "agent"]),
+      text: zod.string(),
+      time: zod.string(),
+    }),
+  ),
+  unreadByAgent: zod.number(),
+});
+export const ListChatSessionsResponse = zod.array(ListChatSessionsResponseItem);
+
+/**
+ * @summary Get a single chat session with messages
+ */
+export const GetChatSessionParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const GetChatSessionResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  steamId: zod.string(),
+  createdAt: zod.string(),
+  messages: zod.array(
+    zod.object({
+      id: zod.string(),
+      from: zod.enum(["user", "agent"]),
+      text: zod.string(),
+      time: zod.string(),
+    }),
+  ),
+  unreadByAgent: zod.number(),
+});
+
+/**
+ * @summary Send a message in a session
+ */
+export const SendChatMessageParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const SendChatMessageBody = zod.object({
+  from: zod.enum(["user", "agent"]),
+  text: zod.string(),
+});
+
+export const SendChatMessageResponse = zod.object({
+  id: zod.string(),
+  from: zod.enum(["user", "agent"]),
+  text: zod.string(),
+  time: zod.string(),
 });

@@ -26,13 +26,52 @@ export interface SteamProfile {
   economyBan: string;
 }
 
+export type ChatMessageFrom =
+  (typeof ChatMessageFrom)[keyof typeof ChatMessageFrom];
+
+export const ChatMessageFrom = {
+  user: "user",
+  agent: "agent",
+} as const;
+
+export interface ChatMessage {
+  id: string;
+  from: ChatMessageFrom;
+  text: string;
+  time: string;
+}
+
+export interface ChatSession {
+  id: string;
+  name: string;
+  steamId: string;
+  createdAt: string;
+  messages: ChatMessage[];
+  unreadByAgent: number;
+}
+
+export interface CreateSessionBody {
+  name: string;
+  steamId: string;
+}
+
+export type SendMessageBodyFrom =
+  (typeof SendMessageBodyFrom)[keyof typeof SendMessageBodyFrom];
+
+export const SendMessageBodyFrom = {
+  user: "user",
+  agent: "agent",
+} as const;
+
+export interface SendMessageBody {
+  from: SendMessageBodyFrom;
+  text: string;
+}
+
 export interface ErrorResponse {
   error: string;
 }
 
 export type ValidateSteamAccountParams = {
-  /**
-   * SteamID64, vanity URL, or full Steam profile link
-   */
   input: string;
 };

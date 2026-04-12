@@ -12,13 +12,14 @@ tags:
     description: Health operations
   - name: steam
     description: Steam operations
+  - name: chat
+    description: Live chat operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -26,19 +27,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
   /steam/validate:
     get:
       operationId: validateSteamAccount
       tags: [steam]
       summary: Validate and look up a Steam account
-      description: Accepts a SteamID64, vanity URL, or full profile link and returns profile info with ban status
       parameters:
         - name: input
           in: query
           required: true
           schema:
             type: string
-          description: SteamID64, vanity URL, or full Steam profile link
       responses:
         "200":
           description: Steam profile info
@@ -58,6 +58,107 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /chat/sessions:
+    post:
+      operationId: createChatSession
+      tags: [chat]
+      summary: Start a new chat session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSessionBody"
+      responses:
+        "200":
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSession"
+    get:
+      operationId: listChatSessions
+      tags: [chat]
+      summary: List all chat sessions (admin)
+      parameters:
+        - name: x-admin-password
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: All sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatSession"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /chat/sessions/{sessionId}:
+    get:
+      operationId: getChatSession
+      tags: [chat]
+      summary: Get a single chat session with messages
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSession"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /chat/sessions/{sessionId}/messages:
+    post:
+      operationId: sendChatMessage
+      tags: [chat]
+      summary: Send a message in a session
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageBody"
+      responses:
+        "200":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessage"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -67,6 +168,7 @@ components:
           type: string
       required:
         - status
+
     SteamProfile:
       type: object
       properties:
@@ -110,6 +212,73 @@ components:
         - numberOfGameBans
         - daysSinceLastBan
         - economyBan
+
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: string
+        from:
+          type: string
+          enum: [user, agent]
+        text:
+          type: string
+        time:
+          type: string
+      required:
+        - id
+        - from
+        - text
+        - time
+
+    ChatSession:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        steamId:
+          type: string
+        createdAt:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+        unreadByAgent:
+          type: integer
+      required:
+        - id
+        - name
+        - steamId
+        - createdAt
+        - messages
+        - unreadByAgent
+
+    CreateSessionBody:
+      type: object
+      properties:
+        name:
+          type: string
+        steamId:
+          type: string
+      required:
+        - name
+        - steamId
+
+    SendMessageBody:
+      type: object
+      properties:
+        from:
+          type: string
+          enum: [user, agent]
+        text:
+          type: string
+      required:
+        - from
+        - text
+
     ErrorResponse:
       type: object
       properties:

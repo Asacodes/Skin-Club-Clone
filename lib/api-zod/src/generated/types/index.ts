@@ -6,7 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./chatMessage";
+export * from "./chatMessageFrom";
+export * from "./chatSession";
+export * from "./createSessionBody";
 export * from "./errorResponse";
 export * from "./healthStatus";
+export * from "./sendMessageBody";
+export * from "./sendMessageBodyFrom";
 export * from "./steamProfile";
 export * from "./validateSteamAccountParams";

@@ -7,8 +7,5 @@
  */
 
 export type ValidateSteamAccountParams = {
-  /**
-   * SteamID64, vanity URL, or full Steam profile link
-   */
   input: string;
 };

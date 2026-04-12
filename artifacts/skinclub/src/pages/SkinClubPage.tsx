@@ -4,6 +4,8 @@ import { useValidateSteamAccount } from "@workspace/api-client-react";
 
 const queryClient = new QueryClient();
 
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
 export default function SkinClubPageWrapper() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -13,13 +15,10 @@ export default function SkinClubPageWrapper() {
 }
 
 interface ChatMessage {
+  id: string;
   from: "user" | "agent";
   text: string;
   time: string;
-}
-
-function getCurrentTime(): string {
-  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 const SCAN_STEPS = [
@@ -42,7 +41,6 @@ function SkinClubPage() {
     { query: { enabled: !!submittedInput } }
   );
 
-  // Scan animation state
   const [scanning, setScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
   const [scanStep, setScanStep] = useState(0);
@@ -82,7 +80,6 @@ function SkinClubPage() {
     }, 60);
   }, []);
 
-  // Trigger scan whenever a banned profile is loaded
   useEffect(() => {
     if (profile && isBanned && profile.steamid !== lastScannedId) {
       setLastScannedId(profile.steamid);
@@ -95,14 +92,12 @@ function SkinClubPage() {
     }
   }, [profile, isBanned, lastScannedId, startScan]);
 
-  // Clean up on unmount
   useEffect(() => {
     return () => {
       if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
     };
   }, []);
 
-  // Reset scan when new input submitted
   const handleValidate = () => {
     if (!steamInput.trim()) return;
     setScanComplete(false);
@@ -112,55 +107,83 @@ function SkinClubPage() {
     setSubmittedInput(steamInput.trim());
   };
 
+  // ── Chat State ──
   const [chatOpen, setChatOpen] = useState(false);
   const [chatName, setChatName] = useState("");
   const [chatSteamId, setChatSteamId] = useState("");
   const [chatStarted, setChatStarted] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [chatLoading, setChatLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  const agentReplies = [
-    "Thank you for contacting Steam Support. I'm looking into your account now.",
-    "I can see your account in our system. Could you provide more details about your issue?",
-    "Your account appears to be in good standing. Is there anything specific you need help with?",
-    "I'll escalate this to our specialized team for further review.",
-    "Please allow 24-48 hours for our team to process your request.",
-    "Is there anything else I can help you with today?",
-  ];
-  const replyIndexRef = useRef(0);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleStartChat = () => {
+  // Poll for new messages when session is active
+  useEffect(() => {
+    if (!sessionId) return;
+
+    const poll = async () => {
+      try {
+        const res = await fetch(`${BASE}/api/chat/sessions/${sessionId}`);
+        if (res.ok) {
+          const data = await res.json();
+          setMessages(data.messages ?? []);
+        }
+      } catch {}
+    };
+
+    poll();
+    pollRef.current = setInterval(poll, 2000);
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, [sessionId]);
+
+  const handleStartChat = async () => {
     if (!chatName.trim() || !chatSteamId.trim()) return;
-    setChatStarted(true);
-    setMessages([
-      {
-        from: "agent",
-        text: `Hello ${chatName}! Welcome to Steam Support. How can I assist you today?`,
-        time: getCurrentTime(),
-      },
-    ]);
+    setChatLoading(true);
+    try {
+      const res = await fetch(`${BASE}/api/chat/sessions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: chatName.trim(), steamId: chatSteamId.trim() }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSessionId(data.id);
+        setMessages(data.messages ?? []);
+        setChatStarted(true);
+      }
+    } catch {}
+    setChatLoading(false);
   };
 
-  const handleSendMessage = () => {
-    if (!chatInput.trim()) return;
-    const userMsg: ChatMessage = { from: "user", text: chatInput, time: getCurrentTime() };
-    setMessages((prev) => [...prev, userMsg]);
+  const handleSendMessage = async () => {
+    if (!chatInput.trim() || !sessionId) return;
+    const text = chatInput.trim();
     setChatInput("");
-    setTimeout(() => {
-      const idx = replyIndexRef.current % agentReplies.length;
-      const agentMsg: ChatMessage = {
-        from: "agent",
-        text: agentReplies[idx],
-        time: getCurrentTime(),
-      };
-      replyIndexRef.current += 1;
-      setMessages((prev) => [...prev, agentMsg]);
-    }, 1200);
+    try {
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from: "user", text }),
+      });
+    } catch {}
+  };
+
+  const handleCloseChat = () => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    setChatOpen(false);
+    setChatStarted(false);
+    setMessages([]);
+    setChatName("");
+    setChatSteamId("");
+    setSessionId(null);
   };
 
   const personaStates: Record<number, { label: string; color: string }> = {
@@ -175,15 +198,11 @@ function SkinClubPage() {
 
   const banDetails: string[] = [];
   if (profile?.vacBanned) {
-    banDetails.push(
-      `VAC Banned${profile.numberOfVacBans > 1 ? ` (${profile.numberOfVacBans}×)` : ""}`
-    );
+    banDetails.push(`VAC Banned${profile.numberOfVacBans > 1 ? ` (${profile.numberOfVacBans}×)` : ""}`);
   }
   if (profile?.communityBanned) banDetails.push("Community Banned");
   if (profile?.numberOfGameBans && profile.numberOfGameBans > 0) {
-    banDetails.push(
-      `Game Banned${profile.numberOfGameBans > 1 ? ` (${profile.numberOfGameBans}×)` : ""}`
-    );
+    banDetails.push(`Game Banned${profile.numberOfGameBans > 1 ? ` (${profile.numberOfGameBans}×)` : ""}`);
   }
   if (profile?.economyBan && profile.economyBan !== "none") {
     banDetails.push("Trade Banned");
@@ -192,9 +211,7 @@ function SkinClubPage() {
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center relative"
-      style={{
-        background: "linear-gradient(135deg, #1b2838 0%, #2a475e 50%, #1b2838 100%)",
-      }}
+      style={{ background: "linear-gradient(135deg, #1b2838 0%, #2a475e 50%, #1b2838 100%)" }}
     >
       <div
         className="absolute inset-0 pointer-events-none"
@@ -208,12 +225,8 @@ function SkinClubPage() {
       <div className="relative z-10 w-full max-w-md mx-auto px-4" style={{ marginBottom: "2rem" }}>
         <div
           className="rounded-xl overflow-hidden shadow-2xl"
-          style={{
-            background: "rgba(22, 32, 45, 0.95)",
-            border: "1px solid rgba(102, 192, 244, 0.2)",
-          }}
+          style={{ background: "rgba(22, 32, 45, 0.95)", border: "1px solid rgba(102, 192, 244, 0.2)" }}
         >
-          {/* Card Header */}
           <div
             className="px-6 py-5"
             style={{
@@ -232,7 +245,6 @@ function SkinClubPage() {
             </p>
           </div>
 
-          {/* Card Body */}
           <div className="px-6 py-5">
             <div className="flex gap-2">
               <input
@@ -243,11 +255,7 @@ function SkinClubPage() {
                 onKeyDown={(e) => e.key === "Enter" && handleValidate()}
                 placeholder="https://steamcommunity.com/id/..."
                 className="flex-1 rounded-lg px-3 py-2 text-sm outline-none transition-colors"
-                style={{
-                  background: "rgba(255,255,255,0.05)",
-                  border: "1px solid rgba(102,192,244,0.2)",
-                  color: "#c7d5e0",
-                }}
+                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(102,192,244,0.2)", color: "#c7d5e0" }}
               />
               <button
                 data-testid="button-validate"
@@ -266,23 +274,17 @@ function SkinClubPage() {
               </button>
             </div>
 
-            {/* Error state */}
             {error && (
               <div
                 data-testid="text-validation-error"
                 className="mt-3 px-4 py-3 rounded-lg text-sm"
-                style={{
-                  background: "rgba(220, 50, 50, 0.12)",
-                  border: "1px solid rgba(220,50,50,0.3)",
-                  color: "#e05050",
-                }}
+                style={{ background: "rgba(220, 50, 50, 0.12)", border: "1px solid rgba(220,50,50,0.3)", color: "#e05050" }}
               >
                 {(error as { response?: { data?: { error?: string } } })?.response?.data?.error ??
                   "Profile not found. Please check the input and try again."}
               </div>
             )}
 
-            {/* Profile result */}
             {profile && !error && (
               <div
                 data-testid="card-steam-profile"
@@ -293,7 +295,6 @@ function SkinClubPage() {
                   transition: "border-color 0.4s ease",
                 }}
               >
-                {/* Profile banner bg */}
                 <div
                   className="relative h-14"
                   style={{
@@ -303,7 +304,6 @@ function SkinClubPage() {
                     transition: "background 0.4s ease",
                   }}
                 />
-                {/* Avatar + info */}
                 <div className="px-4 pb-4 -mt-8 flex items-end gap-3">
                   <div className="relative flex-shrink-0">
                     <img
@@ -311,10 +311,7 @@ function SkinClubPage() {
                       src={profile.avatarfull}
                       alt={profile.personaname}
                       className="w-14 h-14 rounded-lg shadow-lg"
-                      style={{
-                        border: `2px solid ${isBanned ? "rgba(220,50,50,0.5)" : "rgba(102,192,244,0.4)"}`,
-                        transition: "border-color 0.4s ease",
-                      }}
+                      style={{ border: `2px solid ${isBanned ? "rgba(220,50,50,0.5)" : "rgba(102,192,244,0.4)"}`, transition: "border-color 0.4s ease" }}
                     />
                     {isBanned && (
                       <div
@@ -326,67 +323,37 @@ function SkinClubPage() {
                     )}
                   </div>
                   <div className="pb-1 min-w-0">
-                    <div
-                      data-testid="text-personaname"
-                      className="font-semibold text-base truncate"
-                      style={{ color: "#c7d5e0" }}
-                    >
+                    <div data-testid="text-personaname" className="font-semibold text-base truncate" style={{ color: "#c7d5e0" }}>
                       {profile.personaname}
                     </div>
                     {profile.realname && (
-                      <div className="text-xs truncate" style={{ color: "#8f98a0" }}>
-                        {profile.realname}
-                      </div>
+                      <div className="text-xs truncate" style={{ color: "#8f98a0" }}>{profile.realname}</div>
                     )}
                     <div className="flex items-center gap-1 mt-0.5">
-                      <span
-                        className="inline-block w-2 h-2 rounded-full"
-                        style={{
-                          background: personaStates[profile.personastate]?.color ?? "#8f98a0",
-                        }}
-                      />
-                      <span
-                        className="text-xs"
-                        style={{ color: personaStates[profile.personastate]?.color ?? "#8f98a0" }}
-                      >
+                      <span className="inline-block w-2 h-2 rounded-full" style={{ background: personaStates[profile.personastate]?.color ?? "#8f98a0" }} />
+                      <span className="text-xs" style={{ color: personaStates[profile.personastate]?.color ?? "#8f98a0" }}>
                         {personaStates[profile.personastate]?.label ?? "Unknown"}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Details row */}
-                <div
-                  className="px-4 pb-4 pt-0 flex flex-wrap gap-3"
-                  style={{ borderTop: "1px solid rgba(102,192,244,0.1)" }}
-                >
+                <div className="px-4 pb-4 pt-0 flex flex-wrap gap-3" style={{ borderTop: "1px solid rgba(102,192,244,0.1)" }}>
                   <div className="flex flex-col gap-0.5 mt-3">
-                    <span className="text-xs uppercase tracking-wider" style={{ color: "#8f98a0" }}>
-                      Steam ID
-                    </span>
-                    <span
-                      data-testid="text-steamid"
-                      className="text-xs font-mono font-medium"
-                      style={{ color: "#66c0f4" }}
-                    >
+                    <span className="text-xs uppercase tracking-wider" style={{ color: "#8f98a0" }}>Steam ID</span>
+                    <span data-testid="text-steamid" className="text-xs font-mono font-medium" style={{ color: "#66c0f4" }}>
                       {profile.steamid}
                     </span>
                   </div>
                   {profile.loccountrycode && (
                     <div className="flex flex-col gap-0.5 mt-3">
-                      <span className="text-xs uppercase tracking-wider" style={{ color: "#8f98a0" }}>
-                        Country
-                      </span>
-                      <span className="text-xs font-medium" style={{ color: "#c7d5e0" }}>
-                        {profile.loccountrycode}
-                      </span>
+                      <span className="text-xs uppercase tracking-wider" style={{ color: "#8f98a0" }}>Country</span>
+                      <span className="text-xs font-medium" style={{ color: "#c7d5e0" }}>{profile.loccountrycode}</span>
                     </div>
                   )}
                   {profile.timecreated && (
                     <div className="flex flex-col gap-0.5 mt-3">
-                      <span className="text-xs uppercase tracking-wider" style={{ color: "#8f98a0" }}>
-                        Member Since
-                      </span>
+                      <span className="text-xs uppercase tracking-wider" style={{ color: "#8f98a0" }}>Member Since</span>
                       <span className="text-xs font-medium" style={{ color: "#c7d5e0" }}>
                         {new Date(profile.timecreated * 1000).getFullYear()}
                       </span>
@@ -399,34 +366,22 @@ function SkinClubPage() {
                       rel="noopener noreferrer"
                       data-testid="link-profile-url"
                       className="text-xs px-3 py-1 rounded-md transition-opacity hover:opacity-80"
-                      style={{
-                        background: "rgba(102,192,244,0.15)",
-                        border: "1px solid rgba(102,192,244,0.25)",
-                        color: "#66c0f4",
-                      }}
+                      style={{ background: "rgba(102,192,244,0.15)", border: "1px solid rgba(102,192,244,0.25)", color: "#66c0f4" }}
                     >
                       View Profile ↗
                     </a>
                   </div>
                 </div>
 
-                {/* ── Scan animation (only for banned accounts) ── */}
                 {isBanned && (scanning || scanComplete) && (
                   <div
                     data-testid="scan-container"
                     className="mx-4 mb-4 rounded-lg overflow-hidden"
-                    style={{
-                      background: "rgba(10, 5, 5, 0.7)",
-                      border: "1px solid rgba(180,30,30,0.4)",
-                    }}
+                    style={{ background: "rgba(10, 5, 5, 0.7)", border: "1px solid rgba(180,30,30,0.4)" }}
                   >
-                    {/* Scan header */}
                     <div
                       className="px-3 py-2 flex items-center gap-2"
-                      style={{
-                        borderBottom: "1px solid rgba(180,30,30,0.25)",
-                        background: "rgba(180,30,30,0.12)",
-                      }}
+                      style={{ borderBottom: "1px solid rgba(180,30,30,0.25)", background: "rgba(180,30,30,0.12)" }}
                     >
                       <span
                         className="inline-block w-2 h-2 rounded-full"
@@ -439,16 +394,11 @@ function SkinClubPage() {
                       <span className="text-xs font-mono font-semibold tracking-widest uppercase" style={{ color: "#e05050" }}>
                         {scanComplete ? "Scan Complete" : "Scanning..."}
                       </span>
-                      <span
-                        data-testid="text-scan-percent"
-                        className="ml-auto text-xs font-mono font-bold"
-                        style={{ color: scanComplete ? "#e05050" : "#ff7070" }}
-                      >
+                      <span data-testid="text-scan-percent" className="ml-auto text-xs font-mono font-bold" style={{ color: scanComplete ? "#e05050" : "#ff7070" }}>
                         {scanProgress}%
                       </span>
                     </div>
 
-                    {/* Progress bar */}
                     <div className="relative h-1.5" style={{ background: "rgba(180,30,30,0.15)" }}>
                       <div
                         className="h-full transition-all"
@@ -463,7 +413,6 @@ function SkinClubPage() {
                       />
                     </div>
 
-                    {/* Scan log lines */}
                     <div className="px-3 py-2 flex flex-col gap-0.5">
                       {SCAN_STEPS.map((step, i) => {
                         const stepThreshold = Math.floor((i / (SCAN_STEPS.length - 1)) * 100);
@@ -505,39 +454,22 @@ function SkinClubPage() {
                       })}
                     </div>
 
-                    {/* Result after scan */}
                     {scanComplete && (
                       <div
                         data-testid="ban-status"
                         className="mx-3 mb-3 rounded-lg px-3 py-3 flex items-start gap-3"
-                        style={{
-                          background: "rgba(200, 30, 30, 0.15)",
-                          border: "1px solid rgba(220,50,50,0.5)",
-                          animation: "fadeIn 0.4s ease",
-                        }}
+                        style={{ background: "rgba(200, 30, 30, 0.15)", border: "1px solid rgba(220,50,50,0.5)", animation: "fadeIn 0.4s ease" }}
                       >
                         <span className="text-base flex-shrink-0">🚫</span>
                         <div className="flex flex-col gap-0.5 min-w-0">
-                          <span
-                            data-testid="text-ban-label"
-                            className="text-sm font-bold tracking-wide"
-                            style={{ color: "#e05050" }}
-                          >
+                          <span data-testid="text-ban-label" className="text-sm font-bold tracking-wide" style={{ color: "#e05050" }}>
                             Currently Banned
                           </span>
                           {banDetails.length > 0 && (
-                            <span
-                              data-testid="text-ban-details"
-                              className="text-xs"
-                              style={{ color: "#c07070" }}
-                            >
+                            <span data-testid="text-ban-details" className="text-xs" style={{ color: "#c07070" }}>
                               {banDetails.join(" · ")}
                               {profile.daysSinceLastBan > 0 && (
-                                <>
-                                  {" "}
-                                  · Last ban {profile.daysSinceLastBan} day
-                                  {profile.daysSinceLastBan !== 1 ? "s" : ""} ago
-                                </>
+                                <> · Last ban {profile.daysSinceLastBan} day{profile.daysSinceLastBan !== 1 ? "s" : ""} ago</>
                               )}
                             </span>
                           )}
@@ -547,22 +479,14 @@ function SkinClubPage() {
                   </div>
                 )}
 
-                {/* Clean account status */}
                 {!isBanned && (
                   <div
                     data-testid="ban-status"
                     className="mx-4 mb-4 rounded-lg px-4 py-3 flex items-center gap-3"
-                    style={{
-                      background: "rgba(60, 180, 90, 0.10)",
-                      border: "1px solid rgba(92,196,115,0.35)",
-                    }}
+                    style={{ background: "rgba(60, 180, 90, 0.10)", border: "1px solid rgba(92,196,115,0.35)" }}
                   >
                     <span className="text-base">✅</span>
-                    <span
-                      data-testid="text-ban-label"
-                      className="text-sm font-semibold"
-                      style={{ color: "#5cc473" }}
-                    >
+                    <span data-testid="text-ban-label" className="text-sm font-semibold" style={{ color: "#5cc473" }}>
                       No Bans on Record
                     </span>
                   </div>
@@ -579,18 +503,11 @@ function SkinClubPage() {
           data-testid="button-open-chat"
           onClick={() => setChatOpen(true)}
           className="fixed bottom-6 right-6 rounded-full shadow-2xl flex items-center gap-3 px-5 py-3 transition-transform hover:scale-105"
-          style={{
-            background: "linear-gradient(180deg, #2a6496 0%, #1a4a73 100%)",
-            border: "1px solid rgba(102,192,244,0.35)",
-            color: "#c7d5e0",
-            zIndex: 50,
-          }}
+          style={{ background: "linear-gradient(180deg, #2a6496 0%, #1a4a73 100%)", border: "1px solid rgba(102,192,244,0.35)", color: "#c7d5e0", zIndex: 50 }}
         >
           <SteamIcon className="w-5 h-5" style={{ color: "#66c0f4" }} />
           <div className="text-left">
-            <div className="text-xs font-semibold" style={{ color: "#66c0f4" }}>
-              Steam Support Team
-            </div>
+            <div className="text-xs font-semibold" style={{ color: "#66c0f4" }}>Steam Support Team</div>
             <div className="text-xs" style={{ color: "#8f98a0" }}>
               <span style={{ color: "#5cc473" }}>●</span>{" "}
               <span className="font-medium" style={{ color: "#c7d5e0" }}>53</span> agents available
@@ -601,41 +518,24 @@ function SkinClubPage() {
       ) : (
         <div
           className="fixed bottom-6 right-6 w-80 rounded-xl overflow-hidden shadow-2xl flex flex-col"
-          style={{
-            background: "rgba(18, 26, 36, 0.98)",
-            border: "1px solid rgba(102,192,244,0.25)",
-            maxHeight: "520px",
-            zIndex: 50,
-          }}
+          style={{ background: "rgba(18, 26, 36, 0.98)", border: "1px solid rgba(102,192,244,0.25)", maxHeight: "520px", zIndex: 50 }}
         >
           <div
             className="flex items-center justify-between px-4 py-3 flex-shrink-0"
-            style={{
-              background: "linear-gradient(180deg, rgba(42,71,94,0.9) 0%, rgba(26,45,62,0.9) 100%)",
-              borderBottom: "1px solid rgba(102,192,244,0.15)",
-            }}
+            style={{ background: "linear-gradient(180deg, rgba(42,71,94,0.9) 0%, rgba(26,45,62,0.9) 100%)", borderBottom: "1px solid rgba(102,192,244,0.15)" }}
           >
             <div className="flex items-center gap-2">
               <SteamIcon className="w-5 h-5" style={{ color: "#66c0f4" }} />
               <div>
-                <div className="text-sm font-semibold" style={{ color: "#c7d5e0" }}>
-                  Steam Support Team
-                </div>
+                <div className="text-sm font-semibold" style={{ color: "#c7d5e0" }}>Steam Support Team</div>
                 <div className="text-xs" style={{ color: "#8f98a0" }}>
-                  Available Agents:{" "}
-                  <span className="font-bold" style={{ color: "#c7d5e0" }}>53</span>
+                  Available Agents: <span className="font-bold" style={{ color: "#c7d5e0" }}>53</span>
                 </div>
               </div>
             </div>
             <button
               data-testid="button-close-chat"
-              onClick={() => {
-                setChatOpen(false);
-                setChatStarted(false);
-                setMessages([]);
-                setChatName("");
-                setChatSteamId("");
-              }}
+              onClick={handleCloseChat}
               className="w-7 h-7 rounded-full flex items-center justify-center text-lg transition-colors"
               style={{ color: "#8f98a0", background: "rgba(255,255,255,0.05)" }}
             >
@@ -655,11 +555,7 @@ function SkinClubPage() {
                 onChange={(e) => setChatName(e.target.value)}
                 placeholder="Full Name"
                 className="rounded-lg px-3 py-2 text-sm outline-none w-full"
-                style={{
-                  background: "rgba(255,255,255,0.05)",
-                  border: "1px solid rgba(102,192,244,0.2)",
-                  color: "#c7d5e0",
-                }}
+                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(102,192,244,0.2)", color: "#c7d5e0" }}
               />
               <input
                 data-testid="input-chat-steam-id"
@@ -668,57 +564,44 @@ function SkinClubPage() {
                 onChange={(e) => setChatSteamId(e.target.value)}
                 placeholder="Steam ID / Profile URL"
                 className="rounded-lg px-3 py-2 text-sm outline-none w-full"
-                style={{
-                  background: "rgba(255,255,255,0.05)",
-                  border: "1px solid rgba(102,192,244,0.2)",
-                  color: "#c7d5e0",
-                }}
+                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(102,192,244,0.2)", color: "#c7d5e0" }}
               />
               <button
                 data-testid="button-start-chat"
                 onClick={handleStartChat}
-                disabled={!chatName.trim() || !chatSteamId.trim()}
+                disabled={!chatName.trim() || !chatSteamId.trim() || chatLoading}
                 className="w-full rounded-lg py-2 text-sm font-medium transition-opacity disabled:opacity-50"
                 style={{
                   background: "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)",
                   color: "#fff",
-                  cursor: !chatName.trim() || !chatSteamId.trim() ? "not-allowed" : "pointer",
+                  cursor: !chatName.trim() || !chatSteamId.trim() || chatLoading ? "not-allowed" : "pointer",
                 }}
               >
-                Start Chat
+                {chatLoading ? "Connecting..." : "Start Chat"}
               </button>
             </div>
           ) : (
             <div className="flex flex-col flex-1 overflow-hidden">
-              <div
-                className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-2"
-                style={{ maxHeight: "320px" }}
-              >
+              <div className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-2" style={{ maxHeight: "320px" }}>
                 {messages.map((msg, i) => (
                   <div
-                    key={i}
+                    key={msg.id ?? i}
                     data-testid={`message-${msg.from}-${i}`}
                     className={`flex ${msg.from === "user" ? "justify-end" : "justify-start"}`}
                   >
                     <div
                       className="max-w-[75%] rounded-xl px-3 py-2"
                       style={{
-                        background:
-                          msg.from === "user"
-                            ? "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)"
-                            : "rgba(42,71,94,0.7)",
+                        background: msg.from === "user" ? "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)" : "rgba(42,71,94,0.7)",
                         color: msg.from === "user" ? "#fff" : "#c7d5e0",
-                        border:
-                          msg.from === "user" ? "none" : "1px solid rgba(102,192,244,0.15)",
+                        border: msg.from === "user" ? "none" : "1px solid rgba(102,192,244,0.15)",
                       }}
                     >
+                      {msg.from === "agent" && (
+                        <p className="text-xs font-semibold mb-1" style={{ color: "#66c0f4" }}>Steam Support</p>
+                      )}
                       <p className="text-sm leading-snug">{msg.text}</p>
-                      <p
-                        className="text-xs mt-1"
-                        style={{
-                          color: msg.from === "user" ? "rgba(255,255,255,0.6)" : "#8f98a0",
-                        }}
-                      >
+                      <p className="text-xs mt-1" style={{ color: msg.from === "user" ? "rgba(255,255,255,0.6)" : "#8f98a0" }}>
                         {msg.time}
                       </p>
                     </div>
@@ -726,10 +609,7 @@ function SkinClubPage() {
                 ))}
                 <div ref={messagesEndRef} />
               </div>
-              <div
-                className="flex gap-2 px-3 py-3 flex-shrink-0"
-                style={{ borderTop: "1px solid rgba(102,192,244,0.12)" }}
-              >
+              <div className="flex gap-2 px-3 py-3 flex-shrink-0" style={{ borderTop: "1px solid rgba(102,192,244,0.12)" }}>
                 <input
                   data-testid="input-chat-message"
                   type="text"
@@ -738,11 +618,7 @@ function SkinClubPage() {
                   onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
                   placeholder="Send a message..."
                   className="flex-1 rounded-lg px-3 py-2 text-sm outline-none"
-                  style={{
-                    background: "rgba(255,255,255,0.05)",
-                    border: "1px solid rgba(102,192,244,0.2)",
-                    color: "#c7d5e0",
-                  }}
+                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(102,192,244,0.2)", color: "#c7d5e0" }}
                 />
                 <button
                   data-testid="button-send-message"
