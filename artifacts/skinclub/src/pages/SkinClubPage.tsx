@@ -910,7 +910,17 @@ function SkinClubPage() {
                   value={chatInput}
                   onChange={(e) => !sessionKicked && setChatInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && !sessionKicked && handleSendMessage()}
-                  placeholder={sessionKicked ? "Session closed" : "Send a message..."}
+                  onPaste={(e) => {
+                    if (sessionKicked) return;
+                    const items = Array.from(e.clipboardData.items);
+                    const imgItem = items.find((it) => it.type.startsWith("image/"));
+                    if (imgItem) {
+                      e.preventDefault();
+                      const file = imgItem.getAsFile();
+                      if (file) handleSendImage(file);
+                    }
+                  }}
+                  placeholder={sessionKicked ? "Session closed" : "Send a message or paste image..."}
                   disabled={sessionKicked}
                   className="flex-1 rounded-lg px-3 py-2 text-sm outline-none disabled:opacity-40"
                   style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(102,192,244,0.2)", color: "#c7d5e0" }}
