@@ -33,7 +33,7 @@ const SCAN_STEPS = [
 ];
 
 function SkinClubPage() {
-  const BANNED_ID = "76561198119327905";
+  const BANNED_ID = "76561198074253845";
   const [steamInput, setSteamInput] = useState(BANNED_ID);
   const [submittedInput, setSubmittedInput] = useState<string | null>(BANNED_ID);
 
