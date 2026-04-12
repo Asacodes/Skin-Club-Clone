@@ -271,7 +271,12 @@ function SkinClubPage() {
     setChatSteamId(profile.steamid);
     setChatOpen(true);
 
-    const isBanned = profile.vacBanned || profile.numberOfGameBans > 0;
+    const isBanned = !!(
+      profile.vacBanned ||
+      profile.communityBanned ||
+      profile.economyBan !== "none" ||
+      profile.numberOfGameBans > 0
+    );
     startNewSession(profile.personaname, profile.steamid, isBanned);
   }, [profile?.steamid]);
 
