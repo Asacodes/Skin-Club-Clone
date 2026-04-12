@@ -132,7 +132,15 @@ function AdminDashboard() {
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
+  const [menuMsgId, setMenuMsgId] = useState<string | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!menuMsgId) return;
+    const close = () => setMenuMsgId(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [menuMsgId]);
 
   const selectedSession = sessions.find((s) => s.id === selectedId) ?? null;
   const scanComplete = scanProgress === 100;
@@ -627,16 +635,54 @@ function AdminDashboard() {
                         </p>
                       )}
                     </div>
-                    {/* Delete button — outside bubble, to the right */}
+                    {/* ⋯ menu button — outside bubble, to the right */}
                     {!isEditing && (
-                      <button
-                        onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
-                        title="Delete message"
-                        className="flex-shrink-0 self-center rounded p-1 hover:bg-red-500/20 transition-colors"
-                        style={{ color: "#e05050" }}
-                      >
-                        <TrashIcon className="w-4 h-4" />
-                      </button>
+                      <div className="relative flex-shrink-0 self-center">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setMenuMsgId(menuMsgId === msg.id ? null : (msg.id ?? null)); }}
+                          className="rounded px-1.5 py-0.5 text-base font-bold leading-none hover:bg-white/10 transition-colors"
+                          style={{ color: "#8f98a0" }}
+                          title="Message options"
+                        >
+                          ···
+                        </button>
+                        {menuMsgId === msg.id && (
+                          <div
+                            className="absolute z-50 rounded-lg overflow-hidden shadow-xl"
+                            style={{
+                              right: 0,
+                              bottom: "calc(100% + 4px)",
+                              background: "#1b2838",
+                              border: "1px solid rgba(102,192,244,0.2)",
+                              minWidth: 130,
+                            }}
+                          >
+                            {msg.type !== "image" && (
+                              <button
+                                onClick={() => {
+                                  setMenuMsgId(null);
+                                  setEditingMsgId(msg.id ?? null);
+                                  setEditingText(msg.text);
+                                }}
+                                className="w-full text-left px-4 py-2 text-sm flex items-center gap-2 hover:bg-white/10 transition-colors"
+                                style={{ color: "#66c0f4" }}
+                              >
+                                <EditIcon className="w-3.5 h-3.5" /> Edit
+                              </button>
+                            )}
+                            <button
+                              onClick={() => {
+                                setMenuMsgId(null);
+                                msg.id && handleDeleteMessage(selectedSession.id, msg.id);
+                              }}
+                              className="w-full text-left px-4 py-2 text-sm flex items-center gap-2 hover:bg-red-500/20 transition-colors"
+                              style={{ color: "#e05050" }}
+                            >
+                              <TrashIcon className="w-3.5 h-3.5" /> Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                   );
