@@ -515,15 +515,6 @@ function AdminDashboard() {
                       )}
                     </div>
                   </button>
-                  {/* Delete / kick button */}
-                  <button
-                    onClick={(e) => { e.stopPropagation(); handleDelete(session.id); }}
-                    title="Delete conversation"
-                    className="self-center mr-2 rounded p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                    style={{ color: "#e05050", background: "rgba(220,50,50,0.12)", flexShrink: 0 }}
-                  >
-                    <TrashIcon className="w-4 h-4" />
-                  </button>
                 </div>
               ))
           )}
@@ -559,15 +550,6 @@ function AdminDashboard() {
                 <span className="ml-auto text-xs" style={{ color: "#66778a" }}>
                   {new Date(selectedSession.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </span>
-                <button
-                  onClick={() => handleDelete(selectedSession.id)}
-                  title="Delete conversation"
-                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ml-3 transition-opacity hover:opacity-80"
-                  style={{ background: "rgba(220,50,50,0.15)", border: "1px solid rgba(220,50,50,0.3)", color: "#e05050" }}
-                >
-                  <TrashIcon className="w-3.5 h-3.5" />
-                  Delete
-                </button>
               </div>
 
               <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
