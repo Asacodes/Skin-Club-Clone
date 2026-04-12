@@ -192,6 +192,22 @@ function AdminDashboard() {
     } catch {}
   };
 
+  const handleDeleteMessage = async (sessionId: string, messageId: string) => {
+    try {
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}`, {
+        method: "DELETE",
+        headers: { "x-admin-password": ADMIN_PASSWORD },
+      });
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId
+            ? { ...s, messages: s.messages.filter((m) => m.id !== messageId) }
+            : s
+        )
+      );
+    } catch {}
+  };
+
   const handleReply = async () => {
     if (!replyInput.trim() || !selectedId || sending) return;
     const text = replyInput.trim();
@@ -523,7 +539,19 @@ function AdminDashboard() {
 
               <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
                 {selectedSession.messages.map((msg, i) => (
-                  <div key={msg.id ?? i} className={`flex ${msg.from === "agent" ? "justify-end" : "justify-start"}`}>
+                  <div
+                    key={msg.id ?? i}
+                    className={`flex items-end gap-1 group ${msg.from === "agent" ? "flex-row-reverse" : "flex-row"}`}
+                  >
+                    {/* Delete button — appears on hover */}
+                    <button
+                      onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
+                      title="Delete message"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 rounded p-1 hover:bg-red-500/20"
+                      style={{ color: "#ef4444" }}
+                    >
+                      <TrashIcon className="w-3 h-3" />
+                    </button>
                     <div
                       className="max-w-[70%] rounded-xl px-3 py-2"
                       style={{
