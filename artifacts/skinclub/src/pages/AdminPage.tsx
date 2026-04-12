@@ -567,7 +567,7 @@ function AdminDashboard() {
                   return (
                   <div
                     key={msg.id ?? i}
-                    className={`flex group ${msg.from === "agent" ? "justify-end" : "justify-start"}`}
+                    className={`flex group/bubble ${msg.from === "agent" ? "justify-end" : "justify-start"}`}
                   >
                     <div
                       className="relative max-w-[70%] rounded-xl px-3 py-2"
@@ -581,7 +581,7 @@ function AdminDashboard() {
                     >
                       {/* Hover delete button — inside bubble top-right */}
                       {!isEditing && (
-                        <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="absolute top-1 right-1 opacity-0 group-hover/bubble:opacity-100 transition-opacity">
                           <button
                             onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
                             title="Delete message"
