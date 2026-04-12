@@ -1,6 +1,30 @@
 import { useState, useEffect, useRef } from "react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function renderText(text: string, fromAgent: boolean) {
+  const parts = text.split(/(https?:\/\/[^\s]+)/g);
+  return parts.map((part, i) =>
+    i % 2 === 1 ? (
+      <a
+        key={i}
+        href={part}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{
+          color: fromAgent ? "rgba(255,255,255,0.85)" : "#66c0f4",
+          textDecoration: "underline",
+          wordBreak: "break-all",
+        }}
+      >
+        {part}
+      </a>
+    ) : (
+      part
+    )
+  );
+}
+
 const ADMIN_PASSWORD = "sltg0000";
 
 interface ChatMessage {
@@ -522,7 +546,7 @@ function AdminDashboard() {
                           onClick={() => setLightboxImage(msg.imageData ?? null)}
                         />
                       ) : (
-                        <p className="text-sm leading-snug">{msg.text}</p>
+                        <p className="text-sm leading-snug break-words">{renderText(msg.text, msg.from === "agent")}</p>
                       )}
                       <p className="text-xs mt-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.55)" : "#8f98a0" }}>
                         {msg.time}
