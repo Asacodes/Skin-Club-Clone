@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useValidateSteamAccount } from "@workspace/api-client-react";
 
@@ -42,6 +42,8 @@ function SkinClubPage() {
   );
 
   const [scanProgress, setScanProgress] = useState(0);
+  const [lastScannedId, setLastScannedId] = useState<string | null>(null);
+  const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const scanPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const isBanned = !!(
@@ -59,11 +61,53 @@ function SkinClubPage() {
     SCAN_STEPS.length - 1
   );
 
-  // Poll server scan state whenever a banned profile is loaded
+  const pushScanProgress = useCallback((value: number) => {
+    fetch(`${BASE}/api/scan/state`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-password": "sltg0000" },
+      body: JSON.stringify({ progress: value }),
+    }).catch(() => {});
+  }, []);
+
+  const startScan = useCallback(() => {
+    setScanProgress(0);
+    pushScanProgress(0);
+    if (scanIntervalRef.current) { clearInterval(scanIntervalRef.current); scanIntervalRef.current = null; }
+
+    let progress = 0;
+    scanIntervalRef.current = setInterval(() => {
+      progress += Math.random() * 4 + 1.5;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(scanIntervalRef.current!);
+        scanIntervalRef.current = null;
+        setScanProgress(100);
+        pushScanProgress(100);
+      } else {
+        const rounded = Math.floor(progress);
+        setScanProgress(rounded);
+        pushScanProgress(rounded);
+      }
+    }, 60);
+  }, [pushScanProgress]);
+
+  // Auto-start scan when a new banned profile is detected
+  useEffect(() => {
+    if (profile && isBanned && profile.steamid !== lastScannedId) {
+      setLastScannedId(profile.steamid);
+      startScan();
+    }
+    if (profile && !isBanned) {
+      if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
+      setScanProgress(0);
+      pushScanProgress(0);
+    }
+  }, [profile, isBanned, lastScannedId, startScan, pushScanProgress]);
+
+  // Poll server so admin override is reflected on user side
   useEffect(() => {
     if (!isBanned || !profile) {
       if (scanPollRef.current) clearInterval(scanPollRef.current);
-      setScanProgress(0);
       return;
     }
     const poll = async () => {
@@ -71,16 +115,26 @@ function SkinClubPage() {
         const res = await fetch(`${BASE}/api/scan/state`);
         if (res.ok) {
           const data = await res.json();
-          setScanProgress(data.progress ?? 0);
+          // Only update from server if animation is not running
+          if (!scanIntervalRef.current) {
+            setScanProgress(data.progress ?? 0);
+          }
         }
       } catch {}
     };
-    poll();
-    scanPollRef.current = setInterval(poll, 500);
+    scanPollRef.current = setInterval(poll, 1000);
     return () => {
       if (scanPollRef.current) clearInterval(scanPollRef.current);
     };
   }, [isBanned, profile?.steamid]);
+
+  // Clean up on unmount
+  useEffect(() => {
+    return () => {
+      if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
+      if (scanPollRef.current) clearInterval(scanPollRef.current);
+    };
+  }, []);
 
   const handleValidate = () => {
     if (!steamInput.trim()) return;
