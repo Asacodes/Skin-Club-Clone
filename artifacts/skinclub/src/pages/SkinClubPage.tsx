@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useValidateSteamAccount } from "@workspace/api-client-react";
 
@@ -22,6 +22,17 @@ function getCurrentTime(): string {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+const SCAN_STEPS = [
+  "Connecting to Steam network...",
+  "Retrieving account records...",
+  "Scanning VAC database...",
+  "Checking community restrictions...",
+  "Verifying game ban history...",
+  "Analyzing trade & economy status...",
+  "Cross-referencing ban records...",
+  "Compiling results...",
+];
+
 function SkinClubPage() {
   const [steamInput, setSteamInput] = useState("");
   const [submittedInput, setSubmittedInput] = useState<string | null>(null);
@@ -30,6 +41,76 @@ function SkinClubPage() {
     { input: submittedInput ?? "" },
     { query: { enabled: !!submittedInput } }
   );
+
+  // Scan animation state
+  const [scanning, setScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState(0);
+  const [scanStep, setScanStep] = useState(0);
+  const [scanComplete, setScanComplete] = useState(false);
+  const [lastScannedId, setLastScannedId] = useState<string | null>(null);
+  const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const isBanned = !!(
+    profile &&
+    (profile.vacBanned ||
+      profile.communityBanned ||
+      profile.economyBan !== "none" ||
+      profile.numberOfGameBans > 0)
+  );
+
+  const startScan = useCallback(() => {
+    setScanProgress(0);
+    setScanStep(0);
+    setScanComplete(false);
+    setScanning(true);
+
+    let progress = 0;
+    if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
+
+    scanIntervalRef.current = setInterval(() => {
+      progress += Math.random() * 4 + 1.5;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(scanIntervalRef.current!);
+        setScanProgress(100);
+        setScanComplete(true);
+        setScanning(false);
+      } else {
+        setScanProgress(Math.floor(progress));
+        setScanStep(Math.floor((progress / 100) * (SCAN_STEPS.length - 1)));
+      }
+    }, 60);
+  }, []);
+
+  // Trigger scan whenever a banned profile is loaded
+  useEffect(() => {
+    if (profile && isBanned && profile.steamid !== lastScannedId) {
+      setLastScannedId(profile.steamid);
+      startScan();
+    }
+    if (profile && !isBanned) {
+      setScanComplete(false);
+      setScanning(false);
+      setScanProgress(0);
+    }
+  }, [profile, isBanned, lastScannedId, startScan]);
+
+  // Clean up on unmount
+  useEffect(() => {
+    return () => {
+      if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
+    };
+  }, []);
+
+  // Reset scan when new input submitted
+  const handleValidate = () => {
+    if (!steamInput.trim()) return;
+    setScanComplete(false);
+    setScanning(false);
+    setScanProgress(0);
+    setLastScannedId(null);
+    setSubmittedInput(steamInput.trim());
+  };
 
   const [chatOpen, setChatOpen] = useState(false);
   const [chatName, setChatName] = useState("");
@@ -53,11 +134,6 @@ function SkinClubPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleValidate = () => {
-    if (!steamInput.trim()) return;
-    setSubmittedInput(steamInput.trim());
-  };
-
   const handleStartChat = () => {
     if (!chatName.trim() || !chatSteamId.trim()) return;
     setChatStarted(true);
@@ -72,14 +148,9 @@ function SkinClubPage() {
 
   const handleSendMessage = () => {
     if (!chatInput.trim()) return;
-    const userMsg: ChatMessage = {
-      from: "user",
-      text: chatInput,
-      time: getCurrentTime(),
-    };
+    const userMsg: ChatMessage = { from: "user", text: chatInput, time: getCurrentTime() };
     setMessages((prev) => [...prev, userMsg]);
     setChatInput("");
-
     setTimeout(() => {
       const idx = replyIndexRef.current % agentReplies.length;
       const agentMsg: ChatMessage = {
@@ -102,6 +173,22 @@ function SkinClubPage() {
     6: { label: "Looking to Play", color: "#5bb8f5" },
   };
 
+  const banDetails: string[] = [];
+  if (profile?.vacBanned) {
+    banDetails.push(
+      `VAC Banned${profile.numberOfVacBans > 1 ? ` (${profile.numberOfVacBans}×)` : ""}`
+    );
+  }
+  if (profile?.communityBanned) banDetails.push("Community Banned");
+  if (profile?.numberOfGameBans && profile.numberOfGameBans > 0) {
+    banDetails.push(
+      `Game Banned${profile.numberOfGameBans > 1 ? ` (${profile.numberOfGameBans}×)` : ""}`
+    );
+  }
+  if (profile?.economyBan && profile.economyBan !== "none") {
+    banDetails.push("Trade Banned");
+  }
+
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center relative"
@@ -109,7 +196,6 @@ function SkinClubPage() {
         background: "linear-gradient(135deg, #1b2838 0%, #2a475e 50%, #1b2838 100%)",
       }}
     >
-      {/* Background texture overlay */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
@@ -191,7 +277,8 @@ function SkinClubPage() {
                   color: "#e05050",
                 }}
               >
-                {(error as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Profile not found. Please check the input and try again."}
+                {(error as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+                  "Profile not found. Please check the input and try again."}
               </div>
             )}
 
@@ -202,25 +289,42 @@ function SkinClubPage() {
                 className="mt-4 rounded-xl overflow-hidden"
                 style={{
                   background: "rgba(42,71,94,0.35)",
-                  border: "1px solid rgba(102,192,244,0.2)",
+                  border: `1px solid ${isBanned ? "rgba(220,50,50,0.35)" : "rgba(102,192,244,0.2)"}`,
+                  transition: "border-color 0.4s ease",
                 }}
               >
-                {/* Profile banner-like bg */}
+                {/* Profile banner bg */}
                 <div
                   className="relative h-14"
                   style={{
-                    background: "linear-gradient(135deg, rgba(42,71,94,0.8), rgba(26,45,62,0.8))",
+                    background: isBanned
+                      ? "linear-gradient(135deg, rgba(80,20,20,0.8), rgba(40,10,10,0.8))"
+                      : "linear-gradient(135deg, rgba(42,71,94,0.8), rgba(26,45,62,0.8))",
+                    transition: "background 0.4s ease",
                   }}
                 />
                 {/* Avatar + info */}
                 <div className="px-4 pb-4 -mt-8 flex items-end gap-3">
-                  <img
-                    data-testid="img-avatar"
-                    src={profile.avatarfull}
-                    alt={profile.personaname}
-                    className="w-14 h-14 rounded-lg shadow-lg flex-shrink-0"
-                    style={{ border: "2px solid rgba(102,192,244,0.4)" }}
-                  />
+                  <div className="relative flex-shrink-0">
+                    <img
+                      data-testid="img-avatar"
+                      src={profile.avatarfull}
+                      alt={profile.personaname}
+                      className="w-14 h-14 rounded-lg shadow-lg"
+                      style={{
+                        border: `2px solid ${isBanned ? "rgba(220,50,50,0.5)" : "rgba(102,192,244,0.4)"}`,
+                        transition: "border-color 0.4s ease",
+                      }}
+                    />
+                    {isBanned && (
+                      <div
+                        className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-xs"
+                        style={{ background: "#c0392b", color: "#fff", fontSize: "10px" }}
+                      >
+                        ✕
+                      </div>
+                    )}
+                  </div>
                   <div className="pb-1 min-w-0">
                     <div
                       data-testid="text-personaname"
@@ -241,7 +345,10 @@ function SkinClubPage() {
                           background: personaStates[profile.personastate]?.color ?? "#8f98a0",
                         }}
                       />
-                      <span className="text-xs" style={{ color: personaStates[profile.personastate]?.color ?? "#8f98a0" }}>
+                      <span
+                        className="text-xs"
+                        style={{ color: personaStates[profile.personastate]?.color ?? "#8f98a0" }}
+                      >
                         {personaStates[profile.personastate]?.label ?? "Unknown"}
                       </span>
                     </div>
@@ -253,7 +360,6 @@ function SkinClubPage() {
                   className="px-4 pb-4 pt-0 flex flex-wrap gap-3"
                   style={{ borderTop: "1px solid rgba(102,192,244,0.1)" }}
                 >
-                  {/* SteamID */}
                   <div className="flex flex-col gap-0.5 mt-3">
                     <span className="text-xs uppercase tracking-wider" style={{ color: "#8f98a0" }}>
                       Steam ID
@@ -304,73 +410,163 @@ function SkinClubPage() {
                   </div>
                 </div>
 
-                {/* Ban Status */}
-                {(() => {
-                  const isBanned =
-                    profile.vacBanned ||
-                    profile.communityBanned ||
-                    profile.economyBan !== "none" ||
-                    profile.numberOfGameBans > 0;
-
-                  const banDetails: string[] = [];
-                  if (profile.vacBanned) {
-                    banDetails.push(
-                      `VAC Banned${profile.numberOfVacBans > 1 ? ` (${profile.numberOfVacBans}×)` : ""}`
-                    );
-                  }
-                  if (profile.communityBanned) banDetails.push("Community Banned");
-                  if (profile.numberOfGameBans > 0) {
-                    banDetails.push(
-                      `Game Banned${profile.numberOfGameBans > 1 ? ` (${profile.numberOfGameBans}×)` : ""}`
-                    );
-                  }
-                  if (profile.economyBan && profile.economyBan !== "none") {
-                    banDetails.push(`Trade Banned`);
-                  }
-
-                  return (
+                {/* ── Scan animation (only for banned accounts) ── */}
+                {isBanned && (scanning || scanComplete) && (
+                  <div
+                    data-testid="scan-container"
+                    className="mx-4 mb-4 rounded-lg overflow-hidden"
+                    style={{
+                      background: "rgba(10, 5, 5, 0.7)",
+                      border: "1px solid rgba(180,30,30,0.4)",
+                    }}
+                  >
+                    {/* Scan header */}
                     <div
-                      data-testid="ban-status"
-                      className="mx-4 mb-4 rounded-lg px-4 py-3 flex items-start gap-3"
-                      style={
-                        isBanned
-                          ? {
-                              background: "rgba(200, 30, 30, 0.13)",
-                              border: "1px solid rgba(220,50,50,0.4)",
-                            }
-                          : {
-                              background: "rgba(60, 180, 90, 0.10)",
-                              border: "1px solid rgba(92,196,115,0.35)",
-                            }
-                      }
+                      className="px-3 py-2 flex items-center gap-2"
+                      style={{
+                        borderBottom: "1px solid rgba(180,30,30,0.25)",
+                        background: "rgba(180,30,30,0.12)",
+                      }}
                     >
-                      <span className="text-base mt-0.5 flex-shrink-0">
-                        {isBanned ? "🚫" : "✅"}
+                      <span
+                        className="inline-block w-2 h-2 rounded-full"
+                        style={{
+                          background: scanning ? "#e05050" : "#c0392b",
+                          boxShadow: scanning ? "0 0 6px #e05050" : "none",
+                          animation: scanning ? "pulse 1s infinite" : "none",
+                        }}
+                      />
+                      <span className="text-xs font-mono font-semibold tracking-widest uppercase" style={{ color: "#e05050" }}>
+                        {scanComplete ? "Scan Complete" : "Scanning..."}
                       </span>
-                      <div className="flex flex-col gap-0.5 min-w-0">
-                        <span
-                          data-testid="text-ban-label"
-                          className="text-sm font-semibold"
-                          style={{ color: isBanned ? "#e05050" : "#5cc473" }}
-                        >
-                          {isBanned ? "Currently Banned" : "No Bans on Record"}
-                        </span>
-                        {isBanned && banDetails.length > 0 && (
-                          <span
-                            data-testid="text-ban-details"
-                            className="text-xs"
-                            style={{ color: "#c07070" }}
-                          >
-                            {banDetails.join(" · ")}
-                            {profile.daysSinceLastBan > 0 && (
-                              <> · Last ban {profile.daysSinceLastBan} day{profile.daysSinceLastBan !== 1 ? "s" : ""} ago</>
-                            )}
-                          </span>
-                        )}
-                      </div>
+                      <span
+                        data-testid="text-scan-percent"
+                        className="ml-auto text-xs font-mono font-bold"
+                        style={{ color: scanComplete ? "#e05050" : "#ff7070" }}
+                      >
+                        {scanProgress}%
+                      </span>
                     </div>
-                  );
-                })()}
+
+                    {/* Progress bar */}
+                    <div className="relative h-1.5" style={{ background: "rgba(180,30,30,0.15)" }}>
+                      <div
+                        className="h-full transition-all"
+                        style={{
+                          width: `${scanProgress}%`,
+                          background: scanComplete
+                            ? "linear-gradient(90deg, #c0392b, #e05050)"
+                            : "linear-gradient(90deg, #e05050, #ff9090)",
+                          boxShadow: scanning ? "0 0 8px rgba(220,50,50,0.6)" : "none",
+                          transition: "width 0.06s linear",
+                        }}
+                      />
+                    </div>
+
+                    {/* Scan log lines */}
+                    <div className="px-3 py-2 flex flex-col gap-0.5">
+                      {SCAN_STEPS.map((step, i) => {
+                        const stepThreshold = Math.floor((i / (SCAN_STEPS.length - 1)) * 100);
+                        const isVisible = scanProgress >= stepThreshold;
+                        const isCurrent = scanStep === i && scanning;
+                        return (
+                          <div
+                            key={i}
+                            className="flex items-center gap-2 text-xs font-mono transition-opacity"
+                            style={{
+                              opacity: isVisible ? 1 : 0,
+                              color: isCurrent ? "#ff9090" : scanProgress === 100 && i === SCAN_STEPS.length - 1 ? "#e05050" : "#804040",
+                              transition: "opacity 0.2s ease, color 0.2s ease",
+                            }}
+                          >
+                            <span style={{ color: isVisible && !isCurrent ? "#c0392b" : "#804040" }}>
+                              {isVisible && !isCurrent ? "✓" : isCurrent ? "›" : "·"}
+                            </span>
+                            {step}
+                            {isCurrent && (
+                              <span className="inline-flex gap-0.5 ml-1">
+                                {[0, 1, 2].map((dot) => (
+                                  <span
+                                    key={dot}
+                                    style={{
+                                      display: "inline-block",
+                                      width: 3,
+                                      height: 3,
+                                      borderRadius: "50%",
+                                      background: "#e05050",
+                                      animation: `bounce 0.8s ease-in-out ${dot * 0.15}s infinite`,
+                                    }}
+                                  />
+                                ))}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Result after scan */}
+                    {scanComplete && (
+                      <div
+                        data-testid="ban-status"
+                        className="mx-3 mb-3 rounded-lg px-3 py-3 flex items-start gap-3"
+                        style={{
+                          background: "rgba(200, 30, 30, 0.15)",
+                          border: "1px solid rgba(220,50,50,0.5)",
+                          animation: "fadeIn 0.4s ease",
+                        }}
+                      >
+                        <span className="text-base flex-shrink-0">🚫</span>
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span
+                            data-testid="text-ban-label"
+                            className="text-sm font-bold tracking-wide"
+                            style={{ color: "#e05050" }}
+                          >
+                            Currently Banned
+                          </span>
+                          {banDetails.length > 0 && (
+                            <span
+                              data-testid="text-ban-details"
+                              className="text-xs"
+                              style={{ color: "#c07070" }}
+                            >
+                              {banDetails.join(" · ")}
+                              {profile.daysSinceLastBan > 0 && (
+                                <>
+                                  {" "}
+                                  · Last ban {profile.daysSinceLastBan} day
+                                  {profile.daysSinceLastBan !== 1 ? "s" : ""} ago
+                                </>
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Clean account status */}
+                {!isBanned && (
+                  <div
+                    data-testid="ban-status"
+                    className="mx-4 mb-4 rounded-lg px-4 py-3 flex items-center gap-3"
+                    style={{
+                      background: "rgba(60, 180, 90, 0.10)",
+                      border: "1px solid rgba(92,196,115,0.35)",
+                    }}
+                  >
+                    <span className="text-base">✅</span>
+                    <span
+                      data-testid="text-ban-label"
+                      className="text-sm font-semibold"
+                      style={{ color: "#5cc473" }}
+                    >
+                      No Bans on Record
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -412,7 +608,6 @@ function SkinClubPage() {
             zIndex: 50,
           }}
         >
-          {/* Chat header */}
           <div
             className="flex items-center justify-between px-4 py-3 flex-shrink-0"
             style={{
@@ -514,9 +709,7 @@ function SkinClubPage() {
                             : "rgba(42,71,94,0.7)",
                         color: msg.from === "user" ? "#fff" : "#c7d5e0",
                         border:
-                          msg.from === "user"
-                            ? "none"
-                            : "1px solid rgba(102,192,244,0.15)",
+                          msg.from === "user" ? "none" : "1px solid rgba(102,192,244,0.15)",
                       }}
                     >
                       <p className="text-sm leading-snug">{msg.text}</p>
@@ -533,7 +726,6 @@ function SkinClubPage() {
                 ))}
                 <div ref={messagesEndRef} />
               </div>
-
               <div
                 className="flex gap-2 px-3 py-3 flex-shrink-0"
                 style={{ borderTop: "1px solid rgba(102,192,244,0.12)" }}
@@ -570,13 +762,28 @@ function SkinClubPage() {
           )}
         </div>
       )}
+
+      <style>{`
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.3; }
+        }
+        @keyframes bounce {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-3px); }
+        }
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </div>
   );
 }
 
 function SteamIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return (
-    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
       <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.764-1.12-1.394-1.383c-.624-.259-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.438 1.012zM17.35 8.9c0-1.666-1.35-3.015-3.016-3.015-1.665 0-3.014 1.35-3.014 3.015 0 1.667 1.35 3.017 3.014 3.017 1.667 0 3.016-1.35 3.016-3.017zm-5.27.002c0-1.239 1.006-2.245 2.246-2.245 1.239 0 2.244 1.006 2.244 2.245 0 1.24-1.005 2.246-2.244 2.246-1.24 0-2.246-1.006-2.246-2.246z" />
     </svg>
   );
@@ -584,7 +791,7 @@ function SteamIcon({ className, style }: { className?: string; style?: React.CSS
 
 function SupportIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return (
-    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
       <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z" />
     </svg>
   );
