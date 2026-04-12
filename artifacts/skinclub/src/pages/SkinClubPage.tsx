@@ -116,10 +116,22 @@ function SkinClubPage() {
         const res = await fetch(`${BASE}/api/scan/state`);
         if (res.ok) {
           const data = await res.json();
-          // Only update from server if animation is not running
-          if (!scanIntervalRef.current) {
-            setScanProgress(data.progress ?? 0);
-          }
+          const serverProgress: number = data.progress ?? 0;
+          // If admin has set a higher value than current local progress, apply it and stop animation
+          setScanProgress((current) => {
+            if (serverProgress > current) {
+              if (scanIntervalRef.current) {
+                clearInterval(scanIntervalRef.current);
+                scanIntervalRef.current = null;
+              }
+              return serverProgress;
+            }
+            // If animation is done, always follow server
+            if (!scanIntervalRef.current) {
+              return serverProgress;
+            }
+            return current;
+          });
         }
       } catch {}
     };
