@@ -579,19 +579,9 @@ function AdminDashboard() {
                         border: msg.from === "agent" ? "none" : "1px solid rgba(102,192,244,0.15)",
                       }}
                     >
-                      {/* Hover action buttons — inside bubble top-right */}
+                      {/* Hover delete button — inside bubble top-right */}
                       {!isEditing && (
-                        <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-0.5">
-                          {canEdit && (
-                            <button
-                              onClick={() => { setEditingMsgId(msg.id ?? null); setEditingText(msg.text); }}
-                              title="Edit message"
-                              className="rounded p-0.5 hover:bg-black/20"
-                              style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.8)" : "#66c0f4" }}
-                            >
-                              <EditIcon className="w-3 h-3" />
-                            </button>
-                          )}
+                        <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
                             onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
                             title="Delete message"
