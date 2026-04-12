@@ -188,13 +188,35 @@ function SkinClubPage() {
   const [chatLoading, setChatLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const autoStartedForRef = useRef<string | null>(null);
 
-  // Auto-fill chat form when a profile is loaded
+  // Auto-open and auto-start chat when a profile loads
   useEffect(() => {
-    if (profile && !chatStarted) {
-      setChatName(profile.personaname);
-      setChatSteamId(profile.steamid);
-    }
+    if (!profile) return;
+    // Don't re-start if we already opened chat for this steamid
+    if (autoStartedForRef.current === profile.steamid) return;
+    autoStartedForRef.current = profile.steamid;
+
+    setChatName(profile.personaname);
+    setChatSteamId(profile.steamid);
+    setChatOpen(true);
+
+    // Auto-create the session
+    (async () => {
+      try {
+        const res = await fetch(`${BASE}/api/chat/sessions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: profile.personaname, steamId: profile.steamid }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setSessionId(data.id);
+          setMessages(data.messages ?? []);
+          setChatStarted(true);
+        }
+      } catch {}
+    })();
   }, [profile?.steamid]);
 
   useEffect(() => {
@@ -262,6 +284,7 @@ function SkinClubPage() {
     setChatName("");
     setChatSteamId("");
     setSessionId(null);
+    autoStartedForRef.current = null;
   };
 
   const personaStates: Record<number, { label: string; color: string }> = {
