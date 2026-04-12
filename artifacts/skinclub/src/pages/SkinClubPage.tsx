@@ -33,8 +33,9 @@ const SCAN_STEPS = [
 ];
 
 function SkinClubPage() {
-  const [steamInput, setSteamInput] = useState("");
-  const [submittedInput, setSubmittedInput] = useState<string | null>(null);
+  const BANNED_ID = "76561198119327905";
+  const [steamInput, setSteamInput] = useState(BANNED_ID);
+  const [submittedInput, setSubmittedInput] = useState<string | null>(BANNED_ID);
 
   const { data: profile, isLoading, error } = useValidateSteamAccount(
     { input: submittedInput ?? "" },
