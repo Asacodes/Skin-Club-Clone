@@ -34,6 +34,7 @@ interface ChatMessage {
   text: string;
   imageData?: string;
   time: string;
+  deletedByUser?: boolean;
 }
 
 interface ChatSession {
@@ -581,17 +582,23 @@ function AdminDashboard() {
                     <div
                       className="max-w-[70%] rounded-xl px-3 py-2"
                       style={{
-                        background: msg.from === "agent"
-                          ? "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)"
-                          : "rgba(42,71,94,0.5)",
-                        color: msg.from === "agent" ? "#fff" : "#c7d5e0",
-                        border: msg.from === "agent" ? "none" : "1px solid rgba(102,192,244,0.15)",
+                        background: msg.deletedByUser
+                          ? "rgba(30,30,30,0.4)"
+                          : msg.from === "agent"
+                            ? "linear-gradient(180deg, #5bb8f5 0%, #1a9fff 100%)"
+                            : "rgba(42,71,94,0.5)",
+                        color: msg.deletedByUser ? "#6b7280" : msg.from === "agent" ? "#fff" : "#c7d5e0",
+                        border: msg.deletedByUser
+                          ? "1px dashed rgba(255,255,255,0.12)"
+                          : msg.from === "agent" ? "none" : "1px solid rgba(102,192,244,0.15)",
                       }}
                     >
-                      <p className="text-xs font-semibold mb-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
+                      <p className="text-xs font-semibold mb-1" style={{ color: msg.deletedByUser ? "#6b7280" : msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
                         {msg.from === "agent" ? "You (Support)" : selectedSession.name}
                       </p>
-                      {isEditing ? (
+                      {msg.deletedByUser ? (
+                        <p className="text-sm italic" style={{ color: "#6b7280" }}>🗑 Message deleted by client</p>
+                      ) : isEditing ? (
                         <div className="flex flex-col gap-1">
                           <textarea
                             autoFocus
@@ -630,13 +637,13 @@ function AdminDashboard() {
                         <p className="text-sm leading-snug break-words">{renderText(msg.text, msg.from === "agent")}</p>
                       )}
                       {!isEditing && (
-                        <p className="text-xs mt-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.55)" : "#8f98a0" }}>
+                        <p className="text-xs mt-1" style={{ color: msg.deletedByUser ? "#4b5563" : msg.from === "agent" ? "rgba(255,255,255,0.55)" : "#8f98a0" }}>
                           {msg.time}
                         </p>
                       )}
                     </div>
-                    {/* ⋯ menu button — only on user messages */}
-                    {!isEditing && msg.from === "user" && (
+                    {/* ⋯ menu button — only on user messages that haven't been deleted */}
+                    {!isEditing && msg.from === "user" && !msg.deletedByUser && (
                       <div className="relative flex-shrink-0 self-center">
                         <button
                           onClick={(e) => { e.stopPropagation(); setMenuMsgId(menuMsgId === msg.id ? null : (msg.id ?? null)); }}

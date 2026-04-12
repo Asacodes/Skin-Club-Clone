@@ -12,6 +12,7 @@ interface ChatMessage {
   text: string;
   imageData?: string;
   time: string;
+  deletedByUser?: boolean;
 }
 
 interface ChatSession {
@@ -97,14 +98,18 @@ router.get("/chat/sessions", (req, res) => {
   res.json(Array.from(sessions.values()));
 });
 
-// GET /chat/sessions/:sessionId
+// GET /chat/sessions/:sessionId — returns session with soft-deleted messages hidden from the user
 router.get("/chat/sessions/:sessionId", (req, res) => {
   const session = sessions.get(req.params.sessionId);
   if (!session) {
     res.status(404).json({ error: "Session not found" });
     return;
   }
-  res.json(session);
+  // Strip deletedByUser messages so client never sees them
+  res.json({
+    ...session,
+    messages: session.messages.filter((m) => !m.deletedByUser),
+  });
 });
 
 // DELETE /chat/sessions/:sessionId/messages/:messageId/self — user deletes their own message
@@ -123,7 +128,8 @@ router.delete("/chat/sessions/:sessionId/messages/:messageId/self", (req, res) =
     res.status(403).json({ error: "Can only delete your own messages" });
     return;
   }
-  session.messages = session.messages.filter((m) => m.id !== req.params.messageId);
+  // Soft-delete: mark as deleted so admin can still see it
+  msg.deletedByUser = true;
   res.json({ ok: true });
 });
 
