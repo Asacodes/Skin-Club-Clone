@@ -8,7 +8,9 @@ const ADMIN_PASSWORD = "sltg0000";
 interface ChatMessage {
   id: string;
   from: "user" | "agent";
+  type: "text" | "image";
   text: string;
+  imageData?: string;
   time: string;
 }
 
@@ -72,6 +74,7 @@ router.post("/chat/sessions", (req, res) => {
       {
         id: randomUUID(),
         from: "agent",
+        type: "text" as const,
         text: `Hello ${name.trim()}! Welcome to Steam Support. How can I assist you today?`,
         time: now(),
       },
@@ -117,26 +120,42 @@ router.delete("/chat/sessions/:sessionId", (req, res) => {
   res.json({ ok: true });
 });
 
-// POST /chat/sessions/:sessionId/messages — send message
+// POST /chat/sessions/:sessionId/messages — send message (text or image)
 router.post("/chat/sessions/:sessionId/messages", (req, res) => {
   const session = sessions.get(req.params.sessionId);
   if (!session) {
     res.status(404).json({ error: "Session not found" });
     return;
   }
-  const { from, text } = req.body as { from?: string; text?: string };
-  if (!from || !text?.trim()) {
-    res.status(400).json({ error: "from and text are required" });
+  const { from, text, type, imageData } = req.body as {
+    from?: string;
+    text?: string;
+    type?: string;
+    imageData?: string;
+  };
+  if (!from) {
+    res.status(400).json({ error: "from is required" });
     return;
   }
   if (from !== "user" && from !== "agent") {
     res.status(400).json({ error: "from must be 'user' or 'agent'" });
     return;
   }
+  const msgType = type === "image" ? "image" : "text";
+  if (msgType === "text" && !text?.trim()) {
+    res.status(400).json({ error: "text is required for text messages" });
+    return;
+  }
+  if (msgType === "image" && !imageData) {
+    res.status(400).json({ error: "imageData is required for image messages" });
+    return;
+  }
   const message: ChatMessage = {
     id: randomUUID(),
-    from,
-    text: text.trim(),
+    from: from as "user" | "agent",
+    type: msgType,
+    text: msgType === "text" ? text!.trim() : "",
+    ...(msgType === "image" ? { imageData } : {}),
     time: now(),
   };
   session.messages.push(message);

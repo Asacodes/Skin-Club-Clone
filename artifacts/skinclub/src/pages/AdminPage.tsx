@@ -6,7 +6,9 @@ const ADMIN_PASSWORD = "sltg0000";
 interface ChatMessage {
   id: string;
   from: "user" | "agent";
+  type?: "text" | "image";
   text: string;
+  imageData?: string;
   time: string;
 }
 
@@ -102,6 +104,7 @@ function AdminDashboard() {
   const [scanSyncing, setScanSyncing] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const sliderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const adminFileInputRef = useRef<HTMLInputElement>(null);
 
   const selectedSession = sessions.find((s) => s.id === selectedId) ?? null;
   const scanComplete = scanProgress === 100;
@@ -177,6 +180,23 @@ function AdminDashboard() {
       await fetchSessions();
     } catch {}
     setSending(false);
+  };
+
+  const handleAdminSendImage = (file: File) => {
+    if (!selectedId) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const imageData = reader.result as string;
+      try {
+        await fetch(`${BASE}/api/chat/sessions/${selectedId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ from: "agent", type: "image", imageData }),
+        });
+        await fetchSessions();
+      } catch {}
+    };
+    reader.readAsDataURL(file);
   };
 
   const totalUnread = sessions.reduce((sum, s) => sum + s.unreadByAgent, 0);
@@ -456,7 +476,17 @@ function AdminDashboard() {
                       <p className="text-xs font-semibold mb-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
                         {msg.from === "agent" ? "You (Support)" : selectedSession.name}
                       </p>
-                      <p className="text-sm leading-snug">{msg.text}</p>
+                      {msg.type === "image" && msg.imageData ? (
+                        <img
+                          src={msg.imageData}
+                          alt="screenshot"
+                          className="rounded-lg max-w-full"
+                          style={{ maxHeight: 240, display: "block", cursor: "pointer" }}
+                          onClick={() => window.open(msg.imageData, "_blank")}
+                        />
+                      ) : (
+                        <p className="text-sm leading-snug">{msg.text}</p>
+                      )}
                       <p className="text-xs mt-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.55)" : "#8f98a0" }}>
                         {msg.time}
                       </p>
@@ -470,6 +500,27 @@ function AdminDashboard() {
                 className="px-5 py-3 flex gap-2 flex-shrink-0"
                 style={{ background: "rgba(15,22,33,0.8)", borderTop: "1px solid rgba(102,192,244,0.12)" }}
               >
+                {/* Hidden file input for admin */}
+                <input
+                  ref={adminFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleAdminSendImage(file);
+                    e.target.value = "";
+                  }}
+                />
+                {/* Image attach button */}
+                <button
+                  onClick={() => adminFileInputRef.current?.click()}
+                  title="Send screenshot"
+                  className="rounded-lg px-2 py-2 flex-shrink-0 transition-opacity hover:opacity-80"
+                  style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(102,192,244,0.2)", color: "#66c0f4" }}
+                >
+                  <ImageIcon className="w-4 h-4" />
+                </button>
                 <input
                   type="text"
                   value={replyInput}
@@ -505,6 +556,14 @@ function ShieldIcon({ className, style }: { className?: string; style?: React.CS
   return (
     <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
       <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
+    </svg>
+  );
+}
+
+function ImageIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
     </svg>
   );
 }

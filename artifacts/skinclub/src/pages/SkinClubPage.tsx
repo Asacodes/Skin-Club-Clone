@@ -17,7 +17,9 @@ export default function SkinClubPageWrapper() {
 interface ChatMessage {
   id: string;
   from: "user" | "agent";
+  type?: "text" | "image";
   text: string;
+  imageData?: string;
   time: string;
 }
 
@@ -144,6 +146,7 @@ function SkinClubPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const autoStartedForRef = useRef<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const STORAGE_KEY = "sc_live_session";
 
@@ -306,6 +309,22 @@ function SkinClubPage() {
         body: JSON.stringify({ from: "user", text }),
       });
     } catch {}
+  };
+
+  const handleSendImage = (file: File) => {
+    if (!sessionId || sessionKicked) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const imageData = reader.result as string;
+      try {
+        await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ from: "user", type: "image", imageData }),
+        });
+      } catch {}
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleCloseChat = () => {
@@ -759,7 +778,17 @@ function SkinClubPage() {
                       {msg.from === "agent" && (
                         <p className="text-xs font-semibold mb-1" style={{ color: "#66c0f4" }}>Steam Support</p>
                       )}
-                      <p className="text-sm leading-snug">{msg.text}</p>
+                      {msg.type === "image" && msg.imageData ? (
+                        <img
+                          src={msg.imageData}
+                          alt="screenshot"
+                          className="rounded-lg max-w-full"
+                          style={{ maxHeight: 200, display: "block", cursor: "pointer" }}
+                          onClick={() => window.open(msg.imageData, "_blank")}
+                        />
+                      ) : (
+                        <p className="text-sm leading-snug">{msg.text}</p>
+                      )}
                       <p className="text-xs mt-1" style={{ color: msg.from === "user" ? "rgba(255,255,255,0.6)" : "#8f98a0" }}>
                         {msg.time}
                       </p>
@@ -779,6 +808,28 @@ function SkinClubPage() {
                 <div ref={messagesEndRef} />
               </div>
               <div className="flex gap-2 px-3 py-3 flex-shrink-0" style={{ borderTop: "1px solid rgba(102,192,244,0.12)" }}>
+                {/* Hidden file input */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleSendImage(file);
+                    e.target.value = "";
+                  }}
+                />
+                {/* Image attach button */}
+                <button
+                  onClick={() => !sessionKicked && fileInputRef.current?.click()}
+                  disabled={sessionKicked}
+                  title="Send screenshot"
+                  className="rounded-lg px-2 py-2 flex-shrink-0 transition-opacity disabled:opacity-40"
+                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(102,192,244,0.2)", color: "#66c0f4" }}
+                >
+                  <ImageIcon className="w-4 h-4" />
+                </button>
                 <input
                   data-testid="input-chat-message"
                   type="text"
@@ -824,6 +875,14 @@ function SkinClubPage() {
         }
       `}</style>
     </div>
+  );
+}
+
+function ImageIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
+    </svg>
   );
 }
 
