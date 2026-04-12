@@ -187,7 +187,7 @@ function SkinClubPage() {
     setChatSteamId(profile.steamid);
     setChatOpen(true);
 
-    // Auto-create the session
+    // Auto-create the session, then send an automatic opening message
     (async () => {
       try {
         const res = await fetch(`${BASE}/api/chat/sessions`, {
@@ -207,6 +207,22 @@ function SkinClubPage() {
             chatSteamId: profile.steamid,
             steamInput: profile.steamid,
           }));
+          // Auto-send opening message from user
+          const isBannedProfile = profile.vacBanned || profile.numberOfGameBans > 0;
+          const autoMsg = isBannedProfile
+            ? `Hello, I need help with my account. I've been notified that my Steam account (${profile.steamid}) has received a ban and I would like to appeal it.`
+            : `Hello, I need assistance with my Steam account (${profile.steamid}).`;
+          await fetch(`${BASE}/api/chat/sessions/${data.id}/messages`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ from: "user", text: autoMsg }),
+          });
+          // Refresh messages to show the auto-sent message immediately
+          const refreshed = await fetch(`${BASE}/api/chat/sessions/${data.id}`);
+          if (refreshed.ok) {
+            const refreshedData = await refreshed.json();
+            setMessages(refreshedData.messages ?? []);
+          }
         }
       } catch {}
     })();
