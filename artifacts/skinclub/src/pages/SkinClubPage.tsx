@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useValidateSteamAccount } from "@workspace/api-client-react";
-import steamLogoUrl from "@assets/image_1776007246994.png";
+import skinclubLogoUrl from "@assets/image_1776007549763.png";
 
 const queryClient = new QueryClient();
 
@@ -440,9 +440,9 @@ function SkinClubPage() {
             }}
           >
             <div className="flex items-center gap-3 mb-1">
-              <img src={steamLogoUrl} alt="Steam" className="w-8 h-8 rounded-full" style={{ objectFit: "cover" }} />
+              <img src={skinclubLogoUrl} alt="SkinClub" className="w-8 h-8 rounded-lg" style={{ objectFit: "cover" }} />
               <h1 className="text-lg font-semibold" style={{ color: "#c7d5e0" }}>
-                Steam KYC Verification
+                SkinClub Verification
               </h1>
             </div>
             <p className="text-sm" style={{ color: "#8f98a0" }}>
@@ -734,9 +734,9 @@ function SkinClubPage() {
           className="fixed bottom-6 right-6 rounded-full shadow-2xl flex items-center gap-3 px-5 py-3 transition-transform hover:scale-105"
           style={{ background: "linear-gradient(180deg, #2a6496 0%, #1a4a73 100%)", border: "1px solid rgba(102,192,244,0.35)", color: "#c7d5e0", zIndex: 50 }}
         >
-          <img src={steamLogoUrl} alt="Steam" className="w-6 h-6 rounded-full" style={{ objectFit: "cover", flexShrink: 0 }} />
+          <img src={skinclubLogoUrl} alt="SkinClub" className="w-6 h-6 rounded-md" style={{ objectFit: "cover", flexShrink: 0 }} />
           <div className="text-left">
-            <div className="text-xs font-semibold" style={{ color: "#66c0f4" }}>Steam KYC Support</div>
+            <div className="text-xs font-semibold" style={{ color: "#66c0f4" }}>SkinClub Support</div>
             <div className="text-xs" style={{ color: "#8f98a0" }}>
               <span style={{ color: "#5cc473" }}>●</span>{" "}
               <span className="font-medium" style={{ color: "#c7d5e0" }}>53</span> agents available
@@ -754,9 +754,9 @@ function SkinClubPage() {
             style={{ background: "linear-gradient(180deg, rgba(42,71,94,0.9) 0%, rgba(26,45,62,0.9) 100%)", borderBottom: "1px solid rgba(102,192,244,0.15)" }}
           >
             <div className="flex items-center gap-2">
-              <img src={steamLogoUrl} alt="Steam" className="w-6 h-6 rounded-full" style={{ objectFit: "cover", flexShrink: 0 }} />
+              <img src={skinclubLogoUrl} alt="SkinClub" className="w-6 h-6 rounded-md" style={{ objectFit: "cover", flexShrink: 0 }} />
               <div>
-                <div className="text-sm font-semibold" style={{ color: "#c7d5e0" }}>Steam KYC Support</div>
+                <div className="text-sm font-semibold" style={{ color: "#c7d5e0" }}>SkinClub Support</div>
                 <div className="text-xs" style={{ color: "#8f98a0" }}>
                   Available Agents: <span className="font-bold" style={{ color: "#c7d5e0" }}>53</span>
                 </div>
@@ -775,7 +775,7 @@ function SkinClubPage() {
           {!chatStarted ? (
             <div className="px-4 py-4 flex flex-col gap-3">
               <p className="text-xs" style={{ color: "#8f98a0" }}>
-                Please enter your details to connect with a Steam KYC Support agent.
+                Please enter your details to connect with a SkinClub Support agent.
               </p>
               <input
                 data-testid="input-chat-name"
@@ -827,7 +827,7 @@ function SkinClubPage() {
                       }}
                     >
                       {msg.from === "agent" && (
-                        <p className="text-xs font-semibold mb-1" style={{ color: "#66c0f4" }}>Steam KYC</p>
+                        <p className="text-xs font-semibold mb-1" style={{ color: "#66c0f4" }}>SkinClub</p>
                       )}
                       {msg.type === "image" && msg.imageData ? (
                         <img
@@ -861,7 +861,7 @@ function SkinClubPage() {
                       className="rounded-2xl rounded-tl-sm px-4 py-3"
                       style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(102,192,244,0.12)" }}
                     >
-                      <p className="text-xs font-semibold mb-2" style={{ color: "#8f98a0" }}>Steam KYC</p>
+                      <p className="text-xs font-semibold mb-2" style={{ color: "#8f98a0" }}>SkinClub</p>
                       <div className="flex gap-1.5 items-center" style={{ height: 16 }}>
                         <span className="sc-typing-dot" />
                         <span className="sc-typing-dot" />
