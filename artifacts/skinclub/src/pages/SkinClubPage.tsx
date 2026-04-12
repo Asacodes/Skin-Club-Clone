@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useValidateSteamAccount } from "@workspace/api-client-react";
+import steamLogoUrl from "@assets/image_1776007246994.png";
 
 const queryClient = new QueryClient();
 
@@ -439,7 +440,7 @@ function SkinClubPage() {
             }}
           >
             <div className="flex items-center gap-3 mb-1">
-              <SteamIcon className="w-7 h-7" style={{ color: "#66c0f4" }} />
+              <img src={steamLogoUrl} alt="Steam" className="w-8 h-8 rounded-full" style={{ objectFit: "cover" }} />
               <h1 className="text-lg font-semibold" style={{ color: "#c7d5e0" }}>
                 Validate Steam Account
               </h1>
@@ -733,7 +734,7 @@ function SkinClubPage() {
           className="fixed bottom-6 right-6 rounded-full shadow-2xl flex items-center gap-3 px-5 py-3 transition-transform hover:scale-105"
           style={{ background: "linear-gradient(180deg, #2a6496 0%, #1a4a73 100%)", border: "1px solid rgba(102,192,244,0.35)", color: "#c7d5e0", zIndex: 50 }}
         >
-          <SteamIcon className="w-5 h-5" style={{ color: "#66c0f4" }} />
+          <img src={steamLogoUrl} alt="Steam" className="w-6 h-6 rounded-full" style={{ objectFit: "cover", flexShrink: 0 }} />
           <div className="text-left">
             <div className="text-xs font-semibold" style={{ color: "#66c0f4" }}>Steam Support Team</div>
             <div className="text-xs" style={{ color: "#8f98a0" }}>
@@ -753,7 +754,7 @@ function SkinClubPage() {
             style={{ background: "linear-gradient(180deg, rgba(42,71,94,0.9) 0%, rgba(26,45,62,0.9) 100%)", borderBottom: "1px solid rgba(102,192,244,0.15)" }}
           >
             <div className="flex items-center gap-2">
-              <SteamIcon className="w-5 h-5" style={{ color: "#66c0f4" }} />
+              <img src={steamLogoUrl} alt="Steam" className="w-6 h-6 rounded-full" style={{ objectFit: "cover", flexShrink: 0 }} />
               <div>
                 <div className="text-sm font-semibold" style={{ color: "#c7d5e0" }}>Steam Support Team</div>
                 <div className="text-xs" style={{ color: "#8f98a0" }}>
