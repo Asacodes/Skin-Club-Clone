@@ -580,20 +580,20 @@ function AdminDashboard() {
                         border: msg.from === "agent" ? "none" : "1px solid rgba(102,192,244,0.15)",
                       }}
                     >
-                      {/* Hover delete button — inside bubble top-right */}
+                      {/* Always-visible delete button — inside bubble top-right */}
                       {!isEditing && (
-                        <div className="absolute top-1 right-1 opacity-0 group-hover/bubble:opacity-100 transition-opacity">
+                        <div className="absolute top-1 right-1">
                           <button
                             onClick={() => msg.id && handleDeleteMessage(selectedSession.id, msg.id)}
                             title="Delete message"
-                            className="rounded p-0.5 hover:bg-black/20"
-                            style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.8)" : "#ef4444" }}
+                            className="rounded p-0.5 hover:bg-black/20 transition-colors"
+                            style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.55)" : "rgba(239,68,68,0.6)" }}
                           >
                             <TrashIcon className="w-3 h-3" />
                           </button>
                         </div>
                       )}
-                      <p className="text-xs font-semibold mb-1" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
+                      <p className="text-xs font-semibold mb-1 pr-5" style={{ color: msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
                         {msg.from === "agent" ? "You (Support)" : selectedSession.name}
                       </p>
                       {isEditing ? (
