@@ -79,6 +79,10 @@ function SkinClubPage() {
     { query: { enabled: !!submittedInput } }
   );
 
+  // Always track current profile in a ref so async callbacks can read it without stale closures
+  const profileRef = useRef(profile);
+  useEffect(() => { profileRef.current = profile; }, [profile]);
+
   const [scanProgress, setScanProgress] = useState(0);
   const [lastScannedId, setLastScannedId] = useState<string | null>(null);
   const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -240,14 +244,23 @@ function SkinClubPage() {
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!data) {
-            // Session gone — clear storage and unblock auto-start
+            // Session gone — clear storage
             localStorage.removeItem(STORAGE_KEY);
             autoStartedForRef.current = null;
-            // If the profile is already loaded, kick off a new session manually
-            // The auto-start effect can't re-fire on its own since deps haven't changed
-            // so we trigger it by clearing submittedInput briefly and resetting
-            setSubmittedInput(null);
-            setTimeout(() => setSubmittedInput(input ?? steamId), 50);
+            // React Query caches the profile even when disabled, so the submittedInput
+            // bounce doesn't reliably change profile?.steamid. Instead, read the
+            // profile directly from a ref and kick off a new session immediately.
+            const p = profileRef.current;
+            if (p) {
+              const banned = !!(p.vacBanned || p.communityBanned || p.economyBan !== "none" || p.numberOfGameBans > 0);
+              setChatName(p.personaname);
+              setChatSteamId(p.steamid);
+              setChatOpen(true);
+              autoStartedForRef.current = p.steamid;
+              startNewSession(p.personaname, p.steamid, banned);
+            }
+            // If profile isn't loaded yet, the auto-start effect will fire when it loads
+            // (autoStartedForRef is null so it won't be blocked)
             return;
           }
           // Session is alive — restore it
@@ -259,8 +272,15 @@ function SkinClubPage() {
         .catch(() => {
           localStorage.removeItem(STORAGE_KEY);
           autoStartedForRef.current = null;
-          setSubmittedInput(null);
-          setTimeout(() => setSubmittedInput(input ?? steamId), 50);
+          const p = profileRef.current;
+          if (p) {
+            const banned = !!(p.vacBanned || p.communityBanned || p.economyBan !== "none" || p.numberOfGameBans > 0);
+            setChatName(p.personaname);
+            setChatSteamId(p.steamid);
+            setChatOpen(true);
+            autoStartedForRef.current = p.steamid;
+            startNewSession(p.personaname, p.steamid, banned);
+          }
         });
     } catch {}
   }, []);
