@@ -80,7 +80,7 @@ export default function AdminPage() {
             <div className="flex items-center gap-3 mb-1">
               <ShieldIcon className="w-6 h-6" style={{ color: "#66c0f4" }} />
               <h1 className="text-lg font-semibold" style={{ color: "#c7d5e0" }}>
-                Steam Support — Admin
+                Steam KYC — Admin
               </h1>
             </div>
             <p className="text-sm" style={{ color: "#8f98a0" }}>Enter your admin password to continue</p>
@@ -290,7 +290,7 @@ function AdminDashboard() {
         <div className="flex items-center gap-3">
           <ShieldIcon className="w-5 h-5" style={{ color: "#66c0f4" }} />
           <span className="text-sm font-semibold" style={{ color: "#c7d5e0" }}>
-            Steam Support — Admin Panel
+            Steam KYC — Admin Panel
           </span>
         </div>
         <div className="flex items-center gap-3">
