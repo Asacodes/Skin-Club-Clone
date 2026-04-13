@@ -29,8 +29,8 @@ interface ChatSession {
 // In-memory store
 const sessions = new Map<string, ChatSession>();
 
-// Global scan state controlled by admin
-let scanState = { progress: 0 };
+// Per-steamId scan state controlled by admin
+const scanStates = new Map<string, number>(); // steamId -> progress (0-100)
 
 function now(): string {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -38,25 +38,30 @@ function now(): string {
 
 // ── Scan state ──────────────────────────────────────────────────────────────
 
-// GET /scan/state — user polls this
-router.get("/scan/state", (_req, res) => {
-  res.json(scanState);
+// GET /scan/state?steamId=xxx — client polls for their own progress
+router.get("/scan/state", (req, res) => {
+  const steamId = (req.query.steamId as string) ?? "";
+  res.json({ progress: scanStates.get(steamId) ?? 0 });
 });
 
-// POST /scan/state — admin sets progress
+// POST /scan/state — admin sets progress for a specific steamId
 router.post("/scan/state", (req, res) => {
   const password = req.headers["x-admin-password"];
   if (password !== ADMIN_PASSWORD) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
-  const { progress } = req.body as { progress?: number };
+  const { steamId, progress } = req.body as { steamId?: string; progress?: number };
+  if (!steamId?.trim()) {
+    res.status(400).json({ error: "steamId is required" });
+    return;
+  }
   if (typeof progress !== "number" || progress < 0 || progress > 100) {
     res.status(400).json({ error: "progress must be a number between 0 and 100" });
     return;
   }
-  scanState = { progress: Math.round(progress) };
-  res.json(scanState);
+  scanStates.set(steamId.trim(), Math.round(progress));
+  res.json({ steamId: steamId.trim(), progress: Math.round(progress) });
 });
 
 // ── Chat sessions ────────────────────────────────────────────────────────────

@@ -144,7 +144,8 @@ function SkinClubPage() {
     }
     const poll = async () => {
       try {
-        const res = await fetch(`${BASE}/api/scan/state`);
+        const steamId = profile.steamid;
+        const res = await fetch(`${BASE}/api/scan/state?steamId=${encodeURIComponent(steamId)}`);
         if (res.ok) {
           const data = await res.json();
           setScanProgress(data.progress ?? 0);
