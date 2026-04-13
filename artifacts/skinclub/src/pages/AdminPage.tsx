@@ -694,6 +694,7 @@ function AdminDashboard() {
                   <div
                     key={msg.id ?? i}
                     className={`flex items-center gap-2 ${msg.from === "agent" ? "justify-end" : "justify-start"}`}
+                    style={{ flexDirection: msg.from === "agent" ? "row-reverse" : "row" }}
                   >
                     <div
                       className="max-w-[70%] rounded-xl px-3 py-2"
@@ -790,8 +791,8 @@ function AdminDashboard() {
                         </p>
                       )}
                     </div>
-                    {/* ⋯ menu button — only on user messages that haven't been deleted */}
-                    {!isEditing && msg.from === "user" && !msg.deletedByUser && (
+                    {/* ⋯ menu — available on all messages that haven't been deleted */}
+                    {!isEditing && !msg.deletedByUser && (
                       <div className="relative flex-shrink-0 self-center">
                         <button
                           onClick={(e) => { e.stopPropagation(); setMenuMsgId(menuMsgId === msg.id ? null : (msg.id ?? null)); }}
@@ -805,11 +806,11 @@ function AdminDashboard() {
                           <div
                             className="absolute z-50 rounded-lg overflow-hidden shadow-xl"
                             style={{
-                              right: 0,
+                              ...(msg.from === "agent" ? { left: 0 } : { right: 0 }),
                               bottom: "calc(100% + 4px)",
                               background: "#1b2838",
                               border: "1px solid rgba(102,192,244,0.2)",
-                              minWidth: 130,
+                              minWidth: 140,
                             }}
                           >
                             {msg.type !== "image" && (
@@ -825,7 +826,7 @@ function AdminDashboard() {
                                 <EditIcon className="w-3.5 h-3.5" /> Edit
                               </button>
                             )}
-                            {!msg.clientCanDelete ? (
+                            {msg.from === "user" && (!msg.clientCanDelete ? (
                               <button
                                 onClick={() => {
                                   setMenuMsgId(null);
@@ -847,7 +848,7 @@ function AdminDashboard() {
                               >
                                 🔒 Revoke Delete
                               </button>
-                            )}
+                            ))}
                             <button
                               onClick={() => {
                                 setMenuMsgId(null);
