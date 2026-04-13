@@ -31,6 +31,12 @@ interface ChatSession {
 // In-memory store
 const sessions = new Map<string, ChatSession>();
 
+// Strip internal runtime fields before sending to clients
+const toJSON = (session: ChatSession, extra?: Record<string, unknown>) => {
+  const { typingTimer, ...safe } = session;
+  return { ...safe, ...extra };
+};
+
 // Per-steamId scan state controlled by admin
 const scanStates = new Map<string, number>(); // steamId -> progress (0-100)
 
@@ -78,7 +84,7 @@ router.post("/chat/sessions", (req, res) => {
   // Return the existing session for this steamId if one exists
   const existing = [...sessions.values()].find((s) => s.steamId === steamId.trim());
   if (existing) {
-    res.json({ ...existing, resumed: true });
+    res.json(toJSON(existing, { resumed: true }));
     return;
   }
   const session: ChatSession = {
@@ -99,7 +105,7 @@ router.post("/chat/sessions", (req, res) => {
     agentTyping: false,
   };
   sessions.set(session.id, session);
-  res.json(session);
+  res.json(toJSON(session));
 });
 
 // GET /chat/sessions — list all (admin)
@@ -109,7 +115,7 @@ router.get("/chat/sessions", (req, res) => {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
-  res.json(Array.from(sessions.values()));
+  res.json(Array.from(sessions.values()).map((s) => toJSON(s)));
 });
 
 // GET /chat/sessions/:sessionId — returns session with soft-deleted messages hidden from the user
@@ -120,10 +126,7 @@ router.get("/chat/sessions/:sessionId", (req, res) => {
     return;
   }
   // Strip deletedByUser messages so client never sees them
-  res.json({
-    ...session,
-    messages: session.messages.filter((m) => !m.deletedByUser),
-  });
+  res.json(toJSON(session, { messages: session.messages.filter((m) => !m.deletedByUser) }));
 });
 
 // POST /chat/sessions/:sessionId/messages/:messageId/request-delete — client requests deletion
