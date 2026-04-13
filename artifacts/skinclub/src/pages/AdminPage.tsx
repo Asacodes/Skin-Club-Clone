@@ -880,6 +880,18 @@ function AdminDashboard() {
                   </div>
                   );
                 })}
+                {selectedSession.clientTyping && (
+                  <div className="flex items-center gap-2 justify-start">
+                    <div className="rounded-xl px-3 py-2" style={{ background: "rgba(42,71,94,0.5)", border: "1px solid rgba(102,192,244,0.15)" }}>
+                      <p className="text-xs font-semibold mb-1" style={{ color: "#8f98a0" }}>{selectedSession.name}</p>
+                      <div style={{ display: "flex", gap: 3, alignItems: "center", height: 16 }}>
+                        {[0, 0.18, 0.36].map((delay, i) => (
+                          <span key={i} style={{ width: 7, height: 7, borderRadius: "50%", background: "#8f98a0", display: "inline-block", animation: `scTypingDot 1.2s ${delay}s infinite ease-in-out` }} />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
                 <div ref={messagesEndRef} />
               </div>
 
@@ -953,6 +965,10 @@ function AdminDashboard() {
       <style>{`
         input[type=range] { height: 6px; }
         input[type=range]::-webkit-slider-thumb { width: 18px; height: 18px; }
+        @keyframes scTypingDot {
+          0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+          40% { transform: scale(1); opacity: 1; }
+        }
       `}</style>
     </div>
   );

@@ -26,6 +26,8 @@ interface ChatSession {
   unreadByAgent: number;
   agentTyping: boolean;
   typingTimer?: ReturnType<typeof setTimeout>;
+  clientTyping: boolean;
+  clientTypingTimer?: ReturnType<typeof setTimeout>;
 }
 
 // In-memory store
@@ -33,7 +35,7 @@ const sessions = new Map<string, ChatSession>();
 
 // Strip internal runtime fields before sending to clients
 const toJSON = (session: ChatSession, extra?: Record<string, unknown>) => {
-  const { typingTimer, ...safe } = session;
+  const { typingTimer, clientTypingTimer, ...safe } = session;
   return { ...safe, ...extra };
 };
 
@@ -103,6 +105,7 @@ router.post("/chat/sessions", (req, res) => {
     ],
     unreadByAgent: 0,
     agentTyping: false,
+    clientTyping: false,
   };
   sessions.set(session.id, session);
   res.json(toJSON(session));
@@ -276,6 +279,24 @@ router.delete("/chat/sessions/:sessionId", (req, res) => {
   res.json({ ok: true });
 });
 
+// PATCH /chat/sessions/:sessionId/client-typing — client signals they are typing
+router.patch("/chat/sessions/:sessionId/client-typing", (req, res) => {
+  const session = sessions.get(req.params.sessionId);
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+  const { typing } = req.body as { typing?: boolean };
+  if (session.clientTypingTimer) clearTimeout(session.clientTypingTimer);
+  session.clientTyping = typing === true;
+  if (session.clientTyping) {
+    session.clientTypingTimer = setTimeout(() => { session.clientTyping = false; }, 5000);
+  } else {
+    session.clientTypingTimer = undefined;
+  }
+  res.json({ ok: true });
+});
+
 // PATCH /chat/sessions/:sessionId/typing — admin sets typing indicator
 router.patch("/chat/sessions/:sessionId/typing", (req, res) => {
   const password = req.headers["x-admin-password"];
@@ -340,6 +361,9 @@ router.post("/chat/sessions/:sessionId/messages", (req, res) => {
   session.messages.push(message);
   if (from === "user") {
     session.unreadByAgent += 1;
+    if (session.clientTypingTimer) clearTimeout(session.clientTypingTimer);
+    session.clientTyping = false;
+    session.clientTypingTimer = undefined;
   } else {
     session.unreadByAgent = 0;
     session.agentTyping = false;

@@ -91,6 +91,7 @@ function SkinClubPage() {
   const scanPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [agentTyping, setAgentTyping] = useState(false);
+  const clientTypingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [userMenuMsgId, setUserMenuMsgId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -1022,7 +1023,25 @@ function SkinClubPage() {
                   data-testid="input-chat-message"
                   type="text"
                   value={chatInput}
-                  onChange={(e) => !sessionKicked && setChatInput(e.target.value)}
+                  onChange={(e) => {
+                    if (sessionKicked) return;
+                    setChatInput(e.target.value);
+                    if (sessionId && e.target.value.trim()) {
+                      if (clientTypingTimeoutRef.current) clearTimeout(clientTypingTimeoutRef.current);
+                      fetch(`${BASE}/api/chat/sessions/${sessionId}/client-typing`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ typing: true }),
+                      }).catch(() => {});
+                      clientTypingTimeoutRef.current = setTimeout(() => {
+                        fetch(`${BASE}/api/chat/sessions/${sessionId}/client-typing`, {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ typing: false }),
+                        }).catch(() => {});
+                      }, 4000);
+                    }
+                  }}
                   onKeyDown={(e) => e.key === "Enter" && !sessionKicked && handleSendMessage()}
                   onPaste={(e) => {
                     if (sessionKicked) return;
