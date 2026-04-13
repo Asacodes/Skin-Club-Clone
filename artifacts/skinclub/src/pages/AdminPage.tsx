@@ -36,6 +36,7 @@ interface ChatMessage {
   time: string;
   deletedByUser?: boolean;
   deleteRequested?: boolean;
+  clientCanDelete?: boolean;
 }
 
 interface ChatSession {
@@ -267,6 +268,38 @@ function AdminDashboard() {
         prev.map((s) =>
           s.id === sessionId
             ? { ...s, messages: s.messages.map((m) => m.id === messageId ? { ...m, deletedByUser: false, deleteRequested: false } : m) }
+            : s
+        )
+      );
+    } catch {}
+  };
+
+  const handleGrantDelete = async (sessionId: string, messageId: string) => {
+    try {
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/allow-delete`, {
+        method: "POST",
+        headers: { "x-admin-password": ADMIN_PASSWORD },
+      });
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId
+            ? { ...s, messages: s.messages.map((m) => m.id === messageId ? { ...m, clientCanDelete: true } : m) }
+            : s
+        )
+      );
+    } catch {}
+  };
+
+  const handleRevokeDelete = async (sessionId: string, messageId: string) => {
+    try {
+      await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/revoke-delete`, {
+        method: "POST",
+        headers: { "x-admin-password": ADMIN_PASSWORD },
+      });
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId
+            ? { ...s, messages: s.messages.map((m) => m.id === messageId ? { ...m, clientCanDelete: false } : m) }
             : s
         )
       );
@@ -679,6 +712,16 @@ function AdminDashboard() {
                       <p className="text-xs font-semibold mb-1" style={{ color: msg.deletedByUser ? "#6b7280" : msg.from === "agent" ? "rgba(255,255,255,0.7)" : "#8f98a0" }}>
                         {msg.from === "agent" ? "You (Support)" : selectedSession.name}
                       </p>
+                      {msg.clientCanDelete && !msg.deletedByUser && (
+                        <div className="mb-2 flex items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: "rgba(102,192,244,0.08)", border: "1px solid rgba(102,192,244,0.25)" }}>
+                          <span className="text-xs font-medium flex-1" style={{ color: "#66c0f4" }}>🔓 Client can delete this</span>
+                          <button
+                            onClick={() => handleRevokeDelete(selectedSession.id, msg.id!)}
+                            className="text-xs px-2 py-0.5 rounded font-semibold hover:opacity-80 transition-opacity"
+                            style={{ background: "rgba(220,50,50,0.15)", border: "1px solid rgba(220,50,50,0.3)", color: "#e05050" }}
+                          >✕ Revoke</button>
+                        </div>
+                      )}
                       {msg.deleteRequested && !msg.deletedByUser && (
                         <div className="mb-2 flex items-center gap-2 rounded-lg px-2 py-1.5" style={{ background: "rgba(255,160,30,0.12)", border: "1px solid rgba(255,160,30,0.3)" }}>
                           <span className="text-xs font-medium flex-1" style={{ color: "#f5a623" }}>⏳ Client requested deletion</span>
@@ -780,6 +823,29 @@ function AdminDashboard() {
                                 style={{ color: "#66c0f4" }}
                               >
                                 <EditIcon className="w-3.5 h-3.5" /> Edit
+                              </button>
+                            )}
+                            {!msg.clientCanDelete ? (
+                              <button
+                                onClick={() => {
+                                  setMenuMsgId(null);
+                                  msg.id && handleGrantDelete(selectedSession.id, msg.id);
+                                }}
+                                className="w-full text-left px-4 py-2 text-sm flex items-center gap-2 hover:bg-white/10 transition-colors"
+                                style={{ color: "#5cc473" }}
+                              >
+                                🔓 Grant Delete
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setMenuMsgId(null);
+                                  msg.id && handleRevokeDelete(selectedSession.id, msg.id);
+                                }}
+                                className="w-full text-left px-4 py-2 text-sm flex items-center gap-2 hover:bg-white/10 transition-colors"
+                                style={{ color: "#f5a623" }}
+                              >
+                                🔒 Revoke Delete
                               </button>
                             )}
                             <button

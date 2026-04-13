@@ -46,6 +46,7 @@ interface ChatMessage {
   imageData?: string;
   time: string;
   deleteRequested?: boolean;
+  clientCanDelete?: boolean;
 }
 
 const SCAN_STEPS = [
@@ -105,8 +106,19 @@ function SkinClubPage() {
       await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/request-delete`, {
         method: "POST",
       });
-      // Mark locally as pending
       setMessages((prev) => prev.map((m) => m.id === messageId ? { ...m, deleteRequested: true } : m));
+    } catch {}
+  };
+
+  const handleClientDelete = async (messageId: string) => {
+    if (!sessionId) return;
+    try {
+      const res = await fetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/client-delete`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      }
     } catch {}
   };
 
@@ -895,8 +907,19 @@ function SkinClubPage() {
                         {msg.time}
                       </p>
                     </div>
-                    {/* ··· menu — only on user's own messages that aren't pending/deleted */}
-                    {msg.from === "user" && msg.id && !msg.deleteRequested && (
+                    {/* Delete button — shown when admin has granted client delete permission */}
+                    {msg.from === "user" && msg.id && msg.clientCanDelete && (
+                      <button
+                        onClick={() => handleClientDelete(msg.id!)}
+                        className="flex-shrink-0 self-center rounded px-2 py-0.5 text-xs font-semibold flex items-center gap-1 hover:opacity-80 transition-opacity"
+                        style={{ background: "rgba(220,50,50,0.18)", border: "1px solid rgba(220,50,50,0.35)", color: "#e05050" }}
+                        title="Delete this message"
+                      >
+                        <TrashIcon className="w-3 h-3" /> Delete
+                      </button>
+                    )}
+                    {/* ··· menu — only on user's own messages that aren't pending/deleted and don't have a granted delete */}
+                    {msg.from === "user" && msg.id && !msg.deleteRequested && !msg.clientCanDelete && (
                       <div className="relative flex-shrink-0">
                         <button
                           onClick={(e) => { e.stopPropagation(); setUserMenuMsgId(userMenuMsgId === msg.id ? null : msg.id); }}

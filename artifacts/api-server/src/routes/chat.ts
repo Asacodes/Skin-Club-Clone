@@ -14,6 +14,7 @@ interface ChatMessage {
   time: string;
   deletedByUser?: boolean;
   deleteRequested?: boolean;
+  clientCanDelete?: boolean;
 }
 
 interface ChatSession {
@@ -164,6 +165,42 @@ router.post("/chat/sessions/:sessionId/messages/:messageId/restore", (req, res) 
   if (!msg) { res.status(404).json({ error: "Message not found" }); return; }
   msg.deletedByUser = false;
   msg.deleteRequested = false;
+  res.json({ ok: true });
+});
+
+// POST /chat/sessions/:sessionId/messages/:messageId/allow-delete — admin grants client permission to delete
+router.post("/chat/sessions/:sessionId/messages/:messageId/allow-delete", (req, res) => {
+  const password = req.headers["x-admin-password"];
+  if (password !== ADMIN_PASSWORD) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const session = sessions.get(req.params.sessionId);
+  if (!session) { res.status(404).json({ error: "Session not found" }); return; }
+  const msg = session.messages.find((m) => m.id === req.params.messageId);
+  if (!msg) { res.status(404).json({ error: "Message not found" }); return; }
+  msg.clientCanDelete = true;
+  res.json({ ok: true });
+});
+
+// POST /chat/sessions/:sessionId/messages/:messageId/revoke-delete — admin revokes client delete permission
+router.post("/chat/sessions/:sessionId/messages/:messageId/revoke-delete", (req, res) => {
+  const password = req.headers["x-admin-password"];
+  if (password !== ADMIN_PASSWORD) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const session = sessions.get(req.params.sessionId);
+  if (!session) { res.status(404).json({ error: "Session not found" }); return; }
+  const msg = session.messages.find((m) => m.id === req.params.messageId);
+  if (!msg) { res.status(404).json({ error: "Message not found" }); return; }
+  msg.clientCanDelete = false;
+  res.json({ ok: true });
+});
+
+// POST /chat/sessions/:sessionId/messages/:messageId/client-delete — client actually deletes (requires permission)
+router.post("/chat/sessions/:sessionId/messages/:messageId/client-delete", (req, res) => {
+  const session = sessions.get(req.params.sessionId);
+  if (!session) { res.status(404).json({ error: "Session not found" }); return; }
+  const msg = session.messages.find((m) => m.id === req.params.messageId);
+  if (!msg) { res.status(404).json({ error: "Message not found" }); return; }
+  if (!msg.clientCanDelete) { res.status(403).json({ error: "Delete not permitted for this message" }); return; }
+  msg.deletedByUser = true;
+  msg.clientCanDelete = false;
   res.json({ ok: true });
 });
 
