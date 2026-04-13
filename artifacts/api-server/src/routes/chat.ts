@@ -68,11 +68,17 @@ router.post("/scan/state", (req, res) => {
 
 // ── Chat sessions ────────────────────────────────────────────────────────────
 
-// POST /chat/sessions — create session
+// POST /chat/sessions — find-or-create session by steamId
 router.post("/chat/sessions", (req, res) => {
   const { name, steamId } = req.body as { name?: string; steamId?: string };
   if (!name?.trim() || !steamId?.trim()) {
     res.status(400).json({ error: "name and steamId are required" });
+    return;
+  }
+  // Return the existing session for this steamId if one exists
+  const existing = [...sessions.values()].find((s) => s.steamId === steamId.trim());
+  if (existing) {
+    res.json({ ...existing, resumed: true });
     return;
   }
   const session: ChatSession = {

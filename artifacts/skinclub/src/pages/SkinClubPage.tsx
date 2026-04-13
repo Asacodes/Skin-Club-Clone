@@ -213,7 +213,7 @@ function SkinClubPage() {
 
   const STORAGE_KEY = "sc_live_session";
 
-  // Shared helper: create a fresh chat session and send the auto-message
+  // Shared helper: find-or-create a chat session; only sends the auto-message for brand-new sessions
   const startNewSession = async (personaname: string, steamid: string, isBanned: boolean) => {
     try {
       const res = await fetch(`${BASE}/api/chat/sessions`, {
@@ -233,20 +233,22 @@ function SkinClubPage() {
         chatSteamId: steamid,
         steamInput: steamid,
       }));
-      // Auto-send opening message from user
-      const autoMsg = isBanned
-        ? `Hello, I need help with my account. I've been notified that my Steam account (${steamid}) has received a ban and I would like to appeal it.`
-        : `Hello, I need assistance with my Steam account (${steamid}).`;
-      await fetch(`${BASE}/api/chat/sessions/${data.id}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ from: "user", text: autoMsg }),
-      });
-      // Refresh so the auto-message appears immediately
-      const refreshed = await fetch(`${BASE}/api/chat/sessions/${data.id}`, { cache: "no-store" });
-      if (refreshed.ok) {
-        const rd = await refreshed.json();
-        setMessages(rd.messages ?? []);
+      // Only send the opening auto-message for brand-new sessions
+      if (!data.resumed) {
+        const autoMsg = isBanned
+          ? `Hello, I need help with my account. I've been notified that my Steam account (${steamid}) has received a ban and I would like to appeal it.`
+          : `Hello, I need assistance with my Steam account (${steamid}).`;
+        await fetch(`${BASE}/api/chat/sessions/${data.id}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ from: "user", text: autoMsg }),
+        });
+        // Refresh so the auto-message appears immediately
+        const refreshed = await fetch(`${BASE}/api/chat/sessions/${data.id}`, { cache: "no-store" });
+        if (refreshed.ok) {
+          const rd = await refreshed.json();
+          setMessages(rd.messages ?? []);
+        }
       }
     } catch {}
   };
