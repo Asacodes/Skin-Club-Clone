@@ -25,6 +25,7 @@ interface ChatSession {
   messages: ChatMessage[];
   unreadByAgent: number;
   agentTyping: boolean;
+  typingTimer?: ReturnType<typeof setTimeout>;
 }
 
 // In-memory store
@@ -279,7 +280,13 @@ router.patch("/chat/sessions/:sessionId/typing", (req, res) => {
     return;
   }
   const { typing } = req.body as { typing?: boolean };
+  if (session.typingTimer) clearTimeout(session.typingTimer);
   session.agentTyping = typing === true;
+  if (session.agentTyping) {
+    session.typingTimer = setTimeout(() => { session.agentTyping = false; }, 6000);
+  } else {
+    session.typingTimer = undefined;
+  }
   res.json({ ok: true });
 });
 

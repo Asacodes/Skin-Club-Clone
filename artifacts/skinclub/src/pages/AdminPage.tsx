@@ -139,6 +139,7 @@ function AdminDashboard() {
   const [editingText, setEditingText] = useState("");
   const [menuMsgId, setMenuMsgId] = useState<string | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevSelectedIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!menuMsgId) return;
@@ -146,6 +147,19 @@ function AdminDashboard() {
     window.addEventListener("click", close);
     return () => window.removeEventListener("click", close);
   }, [menuMsgId]);
+
+  useEffect(() => {
+    const prev = prevSelectedIdRef.current;
+    if (prev && prev !== selectedId) {
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      fetch(`${BASE}/api/chat/sessions/${prev}/typing`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-admin-password": "sltg0000" },
+        body: JSON.stringify({ typing: false }),
+      }).catch(() => {});
+    }
+    prevSelectedIdRef.current = selectedId;
+  }, [selectedId]);
 
   const selectedSession = sessions.find((s) => s.id === selectedId) ?? null;
   const scanComplete = scanProgress === 100;
