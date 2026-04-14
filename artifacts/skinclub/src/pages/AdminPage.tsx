@@ -152,6 +152,8 @@ function AdminDashboard() {
   const [scanSyncing, setScanSyncing] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<"sessions" | "scan">("sessions");
   const [scanSteamId, setScanSteamId] = useState("");
+  const [pendingUnban, setPendingUnban] = useState(false);
+  const [pendingUnbanLoading, setPendingUnbanLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const sliderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const adminFileInputRef = useRef<HTMLInputElement>(null);
@@ -188,10 +190,14 @@ function AdminDashboard() {
 
   // Sync scan progress when the target steamId changes
   useEffect(() => {
-    if (!scanSteamId.trim()) { setScanProgress(0); return; }
+    if (!scanSteamId.trim()) { setScanProgress(0); setPendingUnban(false); return; }
     fetch(`${BASE}/api/scan/state?steamId=${encodeURIComponent(scanSteamId.trim())}`)
       .then((r) => r.json())
       .then((d) => setScanProgress(d.progress ?? 0))
+      .catch(() => {});
+    fetch(`${BASE}/api/scan/pending-unban?steamId=${encodeURIComponent(scanSteamId.trim())}`)
+      .then((r) => r.json())
+      .then((d) => setPendingUnban(d.pendingUnban ?? false))
       .catch(() => {});
   }, [scanSteamId]);
 
@@ -247,6 +253,20 @@ function AdminDashboard() {
   };
 
   const resetScan = () => pushScanProgress(0);
+
+  const handleTogglePendingUnban = async (enable: boolean) => {
+    if (!scanSteamId.trim()) return;
+    setPendingUnbanLoading(true);
+    try {
+      const res = await fetch(`${BASE}/api/scan/pending-unban`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-password": ADMIN_PASSWORD },
+        body: JSON.stringify({ steamId: scanSteamId.trim(), pendingUnban: enable }),
+      });
+      if (res.ok) setPendingUnban(enable);
+    } catch {}
+    setPendingUnbanLoading(false);
+  };
 
   const handleDelete = async (sessionId: string) => {
     try {
@@ -697,6 +717,36 @@ function AdminDashboard() {
                     <button onClick={resetScan} className="flex-1 rounded-lg py-1.5 text-xs font-medium" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", color: "#8f98a0" }}>Reset 0%</button>
                     <button onClick={() => pushScanProgress(100)} className="flex-1 rounded-lg py-1.5 text-xs font-medium" style={{ background: "rgba(92,196,115,0.12)", border: "1px solid rgba(92,196,115,0.25)", color: "#5cc473" }}>Complete 100%</button>
                   </div>
+
+                  {/* Pending Unban — only shown when scan is complete */}
+                  {scanComplete && (
+                    <div className="flex flex-col gap-2 rounded-lg p-3" style={{ background: pendingUnban ? "rgba(245,166,35,0.1)" : "rgba(255,255,255,0.04)", border: pendingUnban ? "1px solid rgba(245,166,35,0.35)" : "1px solid rgba(255,255,255,0.09)", transition: "background 0.3s, border-color 0.3s" }}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">⏳</span>
+                        <div className="flex flex-col flex-1">
+                          <span className="text-xs font-semibold" style={{ color: pendingUnban ? "#f5a623" : "#8f98a0" }}>Pending Unban</span>
+                          <span className="text-xs" style={{ color: "#66778a" }}>Shown to client after scan completes</span>
+                        </div>
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ background: pendingUnban ? "rgba(245,166,35,0.2)" : "rgba(255,255,255,0.06)", color: pendingUnban ? "#f5a623" : "#66778a" }}>
+                          {pendingUnban ? "ON" : "OFF"}
+                        </span>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleTogglePendingUnban(true)}
+                          disabled={pendingUnban || pendingUnbanLoading}
+                          className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-opacity disabled:opacity-40"
+                          style={{ background: "rgba(245,166,35,0.18)", border: "1px solid rgba(245,166,35,0.4)", color: "#f5a623" }}
+                        >⏳ Set Pending</button>
+                        <button
+                          onClick={() => handleTogglePendingUnban(false)}
+                          disabled={!pendingUnban || pendingUnbanLoading}
+                          className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-opacity disabled:opacity-40"
+                          style={{ background: "rgba(220,50,50,0.12)", border: "1px solid rgba(220,50,50,0.3)", color: "#e05050" }}
+                        >✕ Clear</button>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </div>

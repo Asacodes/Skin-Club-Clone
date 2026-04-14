@@ -108,9 +108,11 @@ function SkinClubPage() {
   useEffect(() => { profileRef.current = profile; }, [profile]);
 
   const [scanProgress, setScanProgress] = useState(0);
+  const [pendingUnban, setPendingUnban] = useState(false);
   const [lastScannedId, setLastScannedId] = useState<string | null>(null);
   const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const scanPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pendingUnbanPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [agentTyping, setAgentTyping] = useState(false);
   const prevMsgCountRef = useRef<number>(-1);
@@ -195,11 +197,36 @@ function SkinClubPage() {
     };
   }, [isBanned, profile?.steamid]);
 
+  // Poll for pending unban status when banned
+  useEffect(() => {
+    if (!isBanned || !profile) {
+      if (pendingUnbanPollRef.current) clearInterval(pendingUnbanPollRef.current);
+      setPendingUnban(false);
+      return;
+    }
+    const poll = async () => {
+      try {
+        const steamId = profile.steamid;
+        const res = await fetch(`${BASE}/api/scan/pending-unban?steamId=${encodeURIComponent(steamId)}`);
+        if (res.ok) {
+          const data = await res.json();
+          setPendingUnban(data.pendingUnban ?? false);
+        }
+      } catch {}
+    };
+    poll();
+    pendingUnbanPollRef.current = setInterval(poll, 2000);
+    return () => {
+      if (pendingUnbanPollRef.current) clearInterval(pendingUnbanPollRef.current);
+    };
+  }, [isBanned, profile?.steamid]);
+
   // Clean up on unmount
   useEffect(() => {
     return () => {
       if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
       if (scanPollRef.current) clearInterval(scanPollRef.current);
+      if (pendingUnbanPollRef.current) clearInterval(pendingUnbanPollRef.current);
     };
   }, []);
 
@@ -805,6 +832,23 @@ function SkinClubPage() {
                           </div>
                         );
                       })}
+                    </div>
+                  </div>
+                )}
+
+                {isBanned && scanComplete && pendingUnban && (
+                  <div
+                    className="mx-4 mb-4 rounded-lg px-4 py-3 flex items-center gap-3"
+                    style={{
+                      background: "rgba(245,166,35,0.1)",
+                      border: "1px solid rgba(245,166,35,0.45)",
+                      animation: "fadeIn 0.4s ease",
+                    }}
+                  >
+                    <span className="text-lg">⏳</span>
+                    <div className="flex flex-col flex-1">
+                      <span className="text-sm font-bold" style={{ color: "#f5a623" }}>Pending Unban</span>
+                      <span className="text-xs" style={{ color: "#b8860b" }}>Your appeal is being reviewed. This may take up to 72 hours.</span>
                     </div>
                   </div>
                 )}

@@ -42,6 +42,9 @@ const toJSON = (session: ChatSession, extra?: Record<string, unknown>) => {
 // Per-steamId scan state controlled by admin
 const scanStates = new Map<string, number>(); // steamId -> progress (0-100)
 
+// Per-steamId pending unban flag controlled by admin
+const pendingUnbanStates = new Map<string, boolean>(); // steamId -> true/false
+
 function now(): string {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
@@ -72,6 +75,28 @@ router.post("/scan/state", (req, res) => {
   }
   scanStates.set(steamId.trim(), Math.round(progress));
   res.json({ steamId: steamId.trim(), progress: Math.round(progress) });
+});
+
+// GET /scan/pending-unban?steamId=xxx — client polls for their pending unban status
+router.get("/scan/pending-unban", (req, res) => {
+  const steamId = (req.query.steamId as string) ?? "";
+  res.json({ pendingUnban: pendingUnbanStates.get(steamId) ?? false });
+});
+
+// POST /scan/pending-unban — admin sets pending unban flag
+router.post("/scan/pending-unban", (req, res) => {
+  const password = req.headers["x-admin-password"];
+  if (password !== ADMIN_PASSWORD) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const { steamId, pendingUnban } = req.body as { steamId?: string; pendingUnban?: boolean };
+  if (!steamId?.trim()) {
+    res.status(400).json({ error: "steamId is required" });
+    return;
+  }
+  pendingUnbanStates.set(steamId.trim(), pendingUnban === true);
+  res.json({ steamId: steamId.trim(), pendingUnban: pendingUnban === true });
 });
 
 // ── Chat sessions ────────────────────────────────────────────────────────────
