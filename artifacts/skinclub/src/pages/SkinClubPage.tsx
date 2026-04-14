@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useValidateSteamAccount } from "@workspace/api-client-react";
 import steamLogoUrl from "@assets/image_1776007715198.png";
+import pageBgUrl from "@assets/image_1776131939606.png";
 
 const queryClient = new QueryClient();
 
@@ -458,7 +459,12 @@ function SkinClubPage() {
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center relative"
-      style={{ background: "linear-gradient(135deg, #1b2838 0%, #2a475e 50%, #1b2838 100%)" }}
+      style={{
+        backgroundImage: `url(${pageBgUrl})`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+      }}
       onKeyDown={(e) => { if (e.key === "Escape") setLightboxImage(null); }}
     >
       {/* Lightbox overlay */}
