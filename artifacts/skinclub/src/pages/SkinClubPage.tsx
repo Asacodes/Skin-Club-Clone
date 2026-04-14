@@ -847,7 +847,7 @@ function SkinClubPage() {
                   >
                     <span className="text-lg">⏳</span>
                     <div className="flex flex-col flex-1">
-                      <span className="text-sm font-bold" style={{ color: "#f5a623" }}>Pending Unban</span>
+                      <span className="text-sm font-bold" style={{ color: "#f5a623" }}>Pending unbanned steam account</span>
                       <span className="text-xs" style={{ color: "#b8860b" }}>Your appeal is being reviewed. This may take up to 72 hours.</span>
                     </div>
                   </div>
