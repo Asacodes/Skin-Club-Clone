@@ -8,6 +8,27 @@ const queryClient = new QueryClient();
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
+function playIncomingMessageSound() {
+  try {
+    const ctx = new AudioContext();
+    const gain = ctx.createGain();
+    gain.connect(ctx.destination);
+    const notes = [880, 1100];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.12);
+      osc.connect(gain);
+      gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.12);
+      gain.gain.linearRampToValueAtTime(0.25, ctx.currentTime + i * 0.12 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.12 + 0.22);
+      osc.start(ctx.currentTime + i * 0.12);
+      osc.stop(ctx.currentTime + i * 0.12 + 0.22);
+    });
+    setTimeout(() => ctx.close(), 800);
+  } catch {}
+}
+
 function renderText(text: string, fromAgent: boolean) {
   const parts = text.split(/(https?:\/\/[^\s]+)/g);
   return parts.map((part, i) =>
@@ -92,6 +113,7 @@ function SkinClubPage() {
   const scanPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [agentTyping, setAgentTyping] = useState(false);
+  const prevMsgCountRef = useRef<number>(-1);
   const clientTypingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [userMenuMsgId, setUserMenuMsgId] = useState<string | null>(null);
 
@@ -355,7 +377,14 @@ function SkinClubPage() {
         const res = await fetch(`${BASE}/api/chat/sessions/${sessionId}`, { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
-          setMessages(data.messages ?? []);
+          const newMsgs: typeof messages = data.messages ?? [];
+          const prevCount = prevMsgCountRef.current;
+          if (prevCount >= 0 && newMsgs.length > prevCount) {
+            const lastMsg = newMsgs[newMsgs.length - 1];
+            if (lastMsg?.from === "agent") playIncomingMessageSound();
+          }
+          prevMsgCountRef.current = newMsgs.length;
+          setMessages(newMsgs);
           setAgentTyping(data.agentTyping ?? false);
         } else if (res.status === 404) {
           // Admin deleted this session

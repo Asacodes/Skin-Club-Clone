@@ -2,6 +2,27 @@ import { useState, useEffect, useRef } from "react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
+function playNewMessageSound() {
+  try {
+    const ctx = new AudioContext();
+    const gain = ctx.createGain();
+    gain.connect(ctx.destination);
+    const notes = [660, 880, 660];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.1);
+      osc.connect(gain);
+      gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.1);
+      gain.gain.linearRampToValueAtTime(0.3, ctx.currentTime + i * 0.1 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.18);
+      osc.start(ctx.currentTime + i * 0.1);
+      osc.stop(ctx.currentTime + i * 0.1 + 0.18);
+    });
+    setTimeout(() => ctx.close(), 900);
+  } catch {}
+}
+
 function renderText(text: string, fromAgent: boolean) {
   const parts = text.split(/(https?:\/\/[^\s]+)/g);
   return parts.map((part, i) =>
@@ -140,6 +161,7 @@ function AdminDashboard() {
   const [menuMsgId, setMenuMsgId] = useState<string | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevSelectedIdRef = useRef<string | null>(null);
+  const prevUnreadRef = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
     if (!menuMsgId) return;
@@ -179,7 +201,20 @@ function AdminDashboard() {
         headers: { "x-admin-password": ADMIN_PASSWORD },
         cache: "no-store",
       });
-      if (res.ok) setSessions(await res.json());
+      if (res.ok) {
+        const data: Array<{ id: string; unreadByAgent: number }> = await res.json();
+        const prev = prevUnreadRef.current;
+        let shouldPlay = false;
+        for (const s of data) {
+          const prevCount = prev.get(s.id);
+          if (prevCount !== undefined && s.unreadByAgent > prevCount) {
+            shouldPlay = true;
+          }
+          prev.set(s.id, s.unreadByAgent);
+        }
+        if (shouldPlay) playNewMessageSound();
+        setSessions(data as typeof sessions);
+      }
     } catch {}
   };
 
