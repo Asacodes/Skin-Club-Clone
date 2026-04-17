@@ -540,7 +540,7 @@ function AdminDashboard() {
       <div className="flex flex-1 overflow-hidden" style={{ height: "calc(100vh - 49px)" }}>
         {/* Left sidebar */}
         <div
-          className="w-72 flex-shrink-0 flex flex-col"
+          className="w-72 flex-shrink-0 flex flex-col min-h-0 overflow-hidden"
           style={{ background: "rgba(18, 26, 36, 0.97)", borderRight: "1px solid rgba(102,192,244,0.12)" }}
         >
           {/* ── Tabs ── */}
@@ -784,7 +784,7 @@ function AdminDashboard() {
         </div>
 
         {/* Chat panel */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 flex flex-col overflow-hidden min-h-0">
           {!selectedSession ? (
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center">
@@ -817,7 +817,7 @@ function AdminDashboard() {
 
               <div
                 ref={messagesContainerRef}
-                className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3"
+                className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-3"
                 style={{ overflowAnchor: "none" }}
                 onScroll={() => {
                   const el = messagesContainerRef.current;
