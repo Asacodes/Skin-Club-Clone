@@ -67,6 +67,8 @@ interface ChatSession {
   createdAt: string;
   messages: ChatMessage[];
   unreadByAgent: number;
+  agentTyping?: boolean;
+  clientTyping?: boolean;
 }
 
 export default function AdminPage() {
@@ -210,18 +212,35 @@ function AdminDashboard() {
         cache: "no-store",
       });
       if (res.ok) {
-        const data: Array<{ id: string; unreadByAgent: number }> = await res.json();
+        const data: ChatSession[] = await res.json();
         const prev = prevUnreadRef.current;
         let shouldPlay = false;
         for (const s of data) {
           const prevCount = prev.get(s.id);
-          if (prevCount !== undefined && s.unreadByAgent > prevCount) {
-            shouldPlay = true;
-          }
+          if (prevCount !== undefined && s.unreadByAgent > prevCount) shouldPlay = true;
           prev.set(s.id, s.unreadByAgent);
         }
         if (shouldPlay) playNewMessageSound();
-        setSessions(data as typeof sessions);
+        // Only update state when something actually changed to avoid scroll jitter
+        setSessions((existing) => {
+          if (
+            existing.length === data.length &&
+            existing.every((e, i) => {
+              const d = data[i];
+              return (
+                e.id === d.id &&
+                e.messages.length === d.messages.length &&
+                e.unreadByAgent === d.unreadByAgent &&
+                e.agentTyping === d.agentTyping &&
+                e.clientTyping === d.clientTyping &&
+                e.messages[e.messages.length - 1]?.id === d.messages[d.messages.length - 1]?.id
+              );
+            })
+          ) {
+            return existing; // nothing changed — keep same reference, no rerender
+          }
+          return data;
+        });
       }
     } catch {}
   };
@@ -799,6 +818,7 @@ function AdminDashboard() {
               <div
                 ref={messagesContainerRef}
                 className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3"
+                style={{ overflowAnchor: "none" }}
                 onScroll={() => {
                   const el = messagesContainerRef.current;
                   if (!el) return;
