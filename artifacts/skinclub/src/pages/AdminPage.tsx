@@ -489,7 +489,7 @@ function AdminDashboard() {
 
   return (
     <div
-      className="min-h-screen flex flex-col"
+      className="h-screen flex flex-col overflow-hidden"
       style={{ background: "linear-gradient(135deg, #1b2838 0%, #1a2840 100%)" }}
       onKeyDown={(e) => { if (e.key === "Escape") setLightboxImage(null); }}
     >
