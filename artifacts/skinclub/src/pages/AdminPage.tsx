@@ -159,7 +159,6 @@ function AdminDashboard() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
-  const forceScrollRef = useRef(false);
   const sliderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const adminFileInputRef = useRef<HTMLInputElement>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
@@ -258,11 +257,10 @@ function AdminDashboard() {
     messagesEndRef.current?.scrollIntoView({ behavior: "instant" });
   }, [selectedId]);
 
-  // Auto-scroll when near bottom OR when admin just sent a message
+  // Auto-scroll only when user is already near the bottom
   useEffect(() => {
-    if (isNearBottomRef.current || forceScrollRef.current) {
+    if (isNearBottomRef.current) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-      forceScrollRef.current = false;
     }
   }, [selectedSession?.messages.length]);
 
@@ -441,7 +439,6 @@ function AdminDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ from: "agent", text }),
       });
-      forceScrollRef.current = true;
       await fetchSessions();
     } catch {}
     setSending(false);
@@ -467,7 +464,6 @@ function AdminDashboard() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ from: "agent", type: "image", imageData }),
         });
-        forceScrollRef.current = true;
         await fetchSessions();
       } catch {}
     };
