@@ -155,6 +155,8 @@ function AdminDashboard() {
   const [pendingUnban, setPendingUnban] = useState(false);
   const [pendingUnbanLoading, setPendingUnbanLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
   const sliderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const adminFileInputRef = useRef<HTMLInputElement>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
@@ -230,8 +232,17 @@ function AdminDashboard() {
     return () => clearInterval(interval);
   }, []);
 
+  // Reset near-bottom flag and scroll to bottom when switching sessions
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    isNearBottomRef.current = true;
+    messagesEndRef.current?.scrollIntoView({ behavior: "instant" });
+  }, [selectedId]);
+
+  // Auto-scroll only when user is already near the bottom
+  useEffect(() => {
+    if (isNearBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [selectedSession?.messages.length]);
 
   // Push scan progress to server for the current scanSteamId
@@ -785,7 +796,15 @@ function AdminDashboard() {
                 </span>
               </div>
 
-              <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
+              <div
+                ref={messagesContainerRef}
+                className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3"
+                onScroll={() => {
+                  const el = messagesContainerRef.current;
+                  if (!el) return;
+                  isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+                }}
+              >
                 {selectedSession.messages.map((msg, i) => {
                   const isEditing = editingMsgId === msg.id;
                   const canEdit = msg.type !== "image";
