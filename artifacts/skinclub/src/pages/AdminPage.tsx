@@ -233,7 +233,11 @@ function AdminDashboard() {
                 e.unreadByAgent === d.unreadByAgent &&
                 e.agentTyping === d.agentTyping &&
                 e.clientTyping === d.clientTyping &&
-                e.messages[e.messages.length - 1]?.id === d.messages[d.messages.length - 1]?.id
+                e.messages[e.messages.length - 1]?.id === d.messages[d.messages.length - 1]?.id &&
+                // Also detect flag changes on individual messages
+                e.messages.filter(m => m.deletedByUser).length === d.messages.filter(m => m.deletedByUser).length &&
+                e.messages.filter(m => m.deleteRequested).length === d.messages.filter(m => m.deleteRequested).length &&
+                e.messages.filter(m => m.clientCanDelete).length === d.messages.filter(m => m.clientCanDelete).length
               );
             })
           ) {
