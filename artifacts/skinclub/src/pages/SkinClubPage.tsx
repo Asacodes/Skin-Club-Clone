@@ -909,17 +909,6 @@ function SkinClubPage() {
                       )}
                     </div>
                   </div>
-                ) : (
-                  <div
-                    data-testid="ban-status"
-                    className="mx-4 mb-4 rounded-lg px-4 py-3 flex items-center gap-3"
-                    style={{ background: "rgba(60, 180, 90, 0.10)", border: "1px solid rgba(92,196,115,0.35)" }}
-                  >
-                    <span className="text-base">✅</span>
-                    <span data-testid="text-ban-label" className="text-sm font-semibold" style={{ color: "#5cc473" }}>
-                      No Bans on Record
-                    </span>
-                  </div>
                 )}
               </div>
             )}
