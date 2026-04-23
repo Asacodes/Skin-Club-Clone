@@ -152,7 +152,7 @@ function AdminDashboard() {
   const [sending, setSending] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
   const [scanSyncing, setScanSyncing] = useState(false);
-  const [sidebarTab, setSidebarTab] = useState<"sessions" | "scan">("sessions");
+  const [sidebarTab, setSidebarTab] = useState<"sessions" | "scan" | "banlist">("sessions");
   const [scanSteamId, setScanSteamId] = useState("");
   const [pendingUnban, setPendingUnban] = useState(false);
   const [pendingUnbanLoading, setPendingUnbanLoading] = useState(false);
@@ -162,6 +162,10 @@ function AdminDashboard() {
   const sliderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const adminFileInputRef = useRef<HTMLInputElement>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [bannedIds, setBannedIds] = useState<string[]>([]);
+  const [banInput, setBanInput] = useState("");
+  const [banLoading, setBanLoading] = useState(false);
+  const [banError, setBanError] = useState<string | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
   const [menuMsgId, setMenuMsgId] = useState<string | null>(null);
@@ -191,6 +195,11 @@ function AdminDashboard() {
 
   const selectedSession = sessions.find((s) => s.id === selectedId) ?? null;
   const scanComplete = scanProgress === 100;
+
+  // Load ban list whenever the banlist tab becomes active
+  useEffect(() => {
+    if (sidebarTab === "banlist") fetchBannedIds();
+  }, [sidebarTab]);
 
   // Sync scan progress when the target steamId changes
   useEffect(() => {
@@ -267,6 +276,61 @@ function AdminDashboard() {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [selectedSession?.messages.length]);
+
+  // ── Ban list helpers ──────────────────────────────────────────────────────
+  const fetchBannedIds = async () => {
+    try {
+      const r = await fetch(`${BASE}/api/admin/banned-ids`, {
+        headers: { "x-admin-password": ADMIN_PASSWORD },
+      });
+      if (r.ok) {
+        const data = await r.json() as { bannedIds: string[] };
+        setBannedIds(data.bannedIds);
+      }
+    } catch {}
+  };
+
+  const handleAddBan = async () => {
+    const id = banInput.trim();
+    if (!/^\d{17}$/.test(id)) {
+      setBanError("Must be a 17-digit SteamID64");
+      return;
+    }
+    setBanLoading(true);
+    setBanError(null);
+    try {
+      const r = await fetch(`${BASE}/api/admin/banned-ids`, {
+        method: "POST",
+        headers: { "x-admin-password": ADMIN_PASSWORD, "Content-Type": "application/json" },
+        body: JSON.stringify({ steamId: id }),
+      });
+      if (r.ok) {
+        const data = await r.json() as { bannedIds: string[] };
+        setBannedIds(data.bannedIds);
+        setBanInput("");
+      } else {
+        const err = await r.json() as { error?: string };
+        setBanError(err.error ?? "Failed to add");
+      }
+    } catch {
+      setBanError("Network error");
+    } finally {
+      setBanLoading(false);
+    }
+  };
+
+  const handleRemoveBan = async (steamId: string) => {
+    try {
+      const r = await fetch(`${BASE}/api/admin/banned-ids/${steamId}`, {
+        method: "DELETE",
+        headers: { "x-admin-password": ADMIN_PASSWORD },
+      });
+      if (r.ok) {
+        const data = await r.json() as { bannedIds: string[] };
+        setBannedIds(data.bannedIds);
+      }
+    } catch {}
+  };
 
   // Push scan progress to server for the current scanSteamId
   const pushScanProgress = (value: number) => {
@@ -549,7 +613,7 @@ function AdminDashboard() {
         >
           {/* ── Tabs ── */}
           <div className="flex flex-shrink-0" style={{ borderBottom: "1px solid rgba(102,192,244,0.12)" }}>
-            {(["sessions", "scan"] as const).map((tab) => (
+            {(["sessions", "scan", "banlist"] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setSidebarTab(tab)}
@@ -560,7 +624,7 @@ function AdminDashboard() {
                   background: "transparent",
                 }}
               >
-                {tab === "sessions" ? `Sessions (${sessions.length})` : "Ban Scan"}
+                {tab === "sessions" ? `Sessions (${sessions.length})` : tab === "scan" ? "Ban Scan" : "Ban List"}
               </button>
             ))}
           </div>
@@ -783,6 +847,98 @@ function AdminDashboard() {
                   )}
                 </>
               )}
+            </div>
+          )}
+
+          {/* ── Ban List tab ── */}
+          {sidebarTab === "banlist" && (
+            <div className="flex flex-col flex-1 overflow-y-auto px-4 py-4 gap-4">
+              <p className="text-xs font-semibold uppercase tracking-widest flex-shrink-0" style={{ color: "#8f98a0" }}>
+                Flagged Banned Steam IDs
+              </p>
+              <p className="text-xs" style={{ color: "#66778a" }}>
+                Add a SteamID64 here to force it to show as <span style={{ color: "#e05050" }}>Banned</span> whenever anyone validates it on the main page.
+              </p>
+
+              {/* Add input */}
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={banInput}
+                    onChange={(e) => { setBanInput(e.target.value); setBanError(null); }}
+                    onKeyDown={(e) => e.key === "Enter" && handleAddBan()}
+                    placeholder="76561198000000000"
+                    className="flex-1 rounded-lg px-3 py-2 text-xs font-mono outline-none"
+                    style={{ background: "rgba(0,0,0,0.3)", border: "1px solid rgba(102,192,244,0.2)", color: "#c7d5e0" }}
+                  />
+                  <button
+                    onClick={handleAddBan}
+                    disabled={banLoading}
+                    className="rounded-lg px-3 py-2 text-xs font-semibold transition-opacity disabled:opacity-50"
+                    style={{ background: "rgba(220,50,50,0.2)", border: "1px solid rgba(220,50,50,0.4)", color: "#e05050" }}
+                  >
+                    {banLoading ? "..." : "Ban"}
+                  </button>
+                </div>
+                {banError && (
+                  <p className="text-xs" style={{ color: "#e05050" }}>{banError}</p>
+                )}
+              </div>
+
+              {/* Quick-add from active sessions */}
+              {sessions.filter((s) => !bannedIds.includes(s.steamId)).length > 0 && (
+                <div className="flex flex-col gap-1">
+                  <p className="text-xs" style={{ color: "#66778a" }}>Quick-add from sessions:</p>
+                  {sessions.filter((s) => !bannedIds.includes(s.steamId)).map((s) => (
+                    <button
+                      key={s.id}
+                      onClick={() => { setBanInput(s.steamId); setBanError(null); }}
+                      className="text-left rounded px-2 py-1 text-xs transition-colors"
+                      style={{
+                        background: banInput === s.steamId ? "rgba(220,50,50,0.12)" : "rgba(255,255,255,0.04)",
+                        border: `1px solid ${banInput === s.steamId ? "rgba(220,50,50,0.3)" : "rgba(255,255,255,0.07)"}`,
+                        color: "#8f98a0",
+                      }}
+                    >
+                      <span className="font-medium" style={{ color: "#c7d5e0" }}>{s.name}</span>
+                      <span className="ml-1 font-mono text-xs" style={{ color: "#66778a" }}>{s.steamId}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Current banned list */}
+              <div className="flex flex-col gap-1.5">
+                {bannedIds.length === 0 ? (
+                  <p className="text-xs italic" style={{ color: "#66778a" }}>No Steam IDs flagged yet.</p>
+                ) : (
+                  bannedIds.map((id) => {
+                    const session = sessions.find((s) => s.steamId === id);
+                    return (
+                      <div
+                        key={id}
+                        className="flex items-center justify-between gap-2 rounded-lg px-3 py-2"
+                        style={{ background: "rgba(220,50,50,0.08)", border: "1px solid rgba(220,50,50,0.25)" }}
+                      >
+                        <div className="flex flex-col min-w-0">
+                          {session && (
+                            <span className="text-xs font-semibold truncate" style={{ color: "#c7d5e0" }}>{session.name}</span>
+                          )}
+                          <span className="text-xs font-mono" style={{ color: "#e05050" }}>{id}</span>
+                        </div>
+                        <button
+                          onClick={() => handleRemoveBan(id)}
+                          className="flex-shrink-0 rounded px-2 py-0.5 text-xs transition-opacity hover:opacity-70"
+                          style={{ background: "rgba(220,50,50,0.15)", color: "#e05050", border: "1px solid rgba(220,50,50,0.3)" }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
           )}
         </div>

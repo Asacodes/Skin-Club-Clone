@@ -2,6 +2,11 @@ import { Router } from "express";
 
 const router = Router();
 
+const ADMIN_PASSWORD = "sltg0000";
+
+// In-memory store of admin-flagged banned Steam IDs
+export const bannedSteamIds = new Set<string>();
+
 function extractXmlTag(xml: string, tag: string): string {
   const cdataMatch = xml.match(new RegExp(`<${tag}><\\!\\[CDATA\\[([\\s\\S]*?)\\]\\]><\\/${tag}>`));
   if (cdataMatch) return cdataMatch[1].trim();
@@ -50,29 +55,22 @@ async function fetchSteamXmlProfile(urlPath: string): Promise<{
   const tradeBanState = extractXmlTag(xml, "tradeBanState");
   const onlineState = extractXmlTag(xml, "onlineState");
   const customUrl = extractXmlTag(xml, "customURL");
-  const privacyState = extractXmlTag(xml, "privacyState");
 
   const profileurl = customUrl
     ? `https://steamcommunity.com/id/${customUrl}/`
     : `https://steamcommunity.com/profiles/${steamid}/`;
 
   const onlineStateMap: Record<string, number> = {
-    online: 1,
-    busy: 2,
-    away: 3,
-    snooze: 4,
-    offline: 0,
+    online: 1, busy: 2, away: 3, snooze: 4, offline: 0,
   };
   const personastate = onlineStateMap[onlineState.toLowerCase()] ?? 0;
 
   const vacBanned = vacBannedRaw === "1";
   const communityBanned = tradeBanState.toLowerCase() === "banned";
   const economyBan = tradeBanState === "None" ? "none" : tradeBanState === "Probation" ? "probation" : "banned";
-
-  // Infer basic ban counts from XML data (XML doesn't expose full counts, but we can set 1 if banned)
   const numberOfVacBans = vacBanned ? 1 : 0;
 
-  const result = {
+  return {
     steamid,
     personaname,
     profileurl,
@@ -89,10 +87,9 @@ async function fetchSteamXmlProfile(urlPath: string): Promise<{
     daysSinceLastBan: 0,
     economyBan,
   };
-
-  return result;
 }
 
+// ── Public: validate Steam account ──────────────────────────────────────────
 router.get("/steam/validate", async (req, res) => {
   const input = (req.query["input"] as string | undefined)?.trim();
 
@@ -104,20 +101,16 @@ router.get("/steam/validate", async (req, res) => {
   try {
     let urlPath: string;
 
-    // Full profile URL: steamcommunity.com/profiles/76561198...
     const profileMatch = input.match(/steamcommunity\.com\/profiles\/(\d{17})/i);
     if (profileMatch) {
       urlPath = `/profiles/${profileMatch[1]}`;
     } else {
-      // Vanity URL: steamcommunity.com/id/username
       const vanityUrlMatch = input.match(/steamcommunity\.com\/id\/([^/?#\s]+)/i);
       if (vanityUrlMatch) {
         urlPath = `/id/${vanityUrlMatch[1]}`;
       } else if (/^\d{17}$/.test(input)) {
-        // Raw SteamID64
         urlPath = `/profiles/${input}`;
       } else if (/^[a-zA-Z0-9_-]{2,32}$/.test(input)) {
-        // Vanity username
         urlPath = `/id/${input}`;
       } else {
         res.status(400).json({ error: "Could not parse Steam input. Enter a SteamID64, vanity URL, or full profile link." });
@@ -132,11 +125,52 @@ router.get("/steam/validate", async (req, res) => {
       return;
     }
 
+    // Admin-flagged override: mark as community banned if in the banned list
+    const adminBanned = bannedSteamIds.has(profile.steamid);
+    if (adminBanned) {
+      profile.communityBanned = true;
+      profile.economyBan = "banned";
+    }
+
     res.json(profile);
   } catch (err) {
     req.log.error({ err }, "Steam XML fetch error");
     res.status(500).json({ error: "Failed to fetch Steam profile. Please try again." });
   }
+});
+
+// ── Admin: list all flagged banned Steam IDs ─────────────────────────────────
+router.get("/admin/banned-ids", (req, res) => {
+  if (req.headers["x-admin-password"] !== ADMIN_PASSWORD) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  res.json({ bannedIds: Array.from(bannedSteamIds) });
+});
+
+// ── Admin: add a Steam ID to the banned list ─────────────────────────────────
+router.post("/admin/banned-ids", (req, res) => {
+  if (req.headers["x-admin-password"] !== ADMIN_PASSWORD) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const { steamId } = req.body as { steamId?: string };
+  if (!steamId || !/^\d{17}$/.test(steamId.trim())) {
+    res.status(400).json({ error: "Invalid SteamID64 (must be 17 digits)" });
+    return;
+  }
+  bannedSteamIds.add(steamId.trim());
+  res.json({ ok: true, bannedIds: Array.from(bannedSteamIds) });
+});
+
+// ── Admin: remove a Steam ID from the banned list ────────────────────────────
+router.delete("/admin/banned-ids/:steamId", (req, res) => {
+  if (req.headers["x-admin-password"] !== ADMIN_PASSWORD) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  bannedSteamIds.delete(req.params.steamId);
+  res.json({ ok: true, bannedIds: Array.from(bannedSteamIds) });
 });
 
 export default router;
