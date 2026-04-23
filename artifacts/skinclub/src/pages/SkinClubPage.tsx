@@ -884,7 +884,32 @@ function SkinClubPage() {
                   </div>
                 )}
 
-                {!isBanned && (
+                {isBanned ? (
+                  <div
+                    data-testid="ban-status-bar"
+                    className="mx-4 mb-4 rounded-lg px-4 py-3 flex items-center gap-3"
+                    style={{
+                      background: "rgba(200, 30, 30, 0.13)",
+                      border: "1px solid rgba(220,50,50,0.5)",
+                      animation: "fadeIn 0.35s ease",
+                    }}
+                  >
+                    <span className="text-base">🚫</span>
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span data-testid="text-banned-label" className="text-sm font-bold tracking-wide" style={{ color: "#e05050" }}>
+                        Banned
+                      </span>
+                      {banDetails.length > 0 && (
+                        <span className="text-xs" style={{ color: "#c07070" }}>
+                          {banDetails.join(" · ")}
+                          {profile.daysSinceLastBan > 0 && (
+                            <> · Last ban {profile.daysSinceLastBan}d ago</>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ) : (
                   <div
                     data-testid="ban-status"
                     className="mx-4 mb-4 rounded-lg px-4 py-3 flex items-center gap-3"
