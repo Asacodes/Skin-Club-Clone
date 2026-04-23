@@ -645,7 +645,7 @@ function SkinClubPage() {
                       src={profile.avatarfull}
                       alt={profile.personaname}
                       className="w-14 h-14 rounded-lg shadow-lg"
-                      style={{ border: `2px solid ${isBanned ? "rgba(220,50,50,0.5)" : "rgba(102,192,244,0.4)"}`, transition: "border-color 0.4s ease" }}
+                      style={{ border: `2px solid ${isBanned ? "rgba(220,50,50,0.7)" : "rgba(102,192,244,0.4)"}`, transition: "border-color 0.4s ease" }}
                       onError={(e) => {
                         (e.currentTarget as HTMLImageElement).onerror = null;
                         (e.currentTarget as HTMLImageElement).src =
@@ -654,16 +654,47 @@ function SkinClubPage() {
                     />
                     {isBanned && (
                       <div
-                        className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-xs"
-                        style={{ background: "#c0392b", color: "#fff", fontSize: "10px" }}
+                        className="absolute inset-0 rounded-lg flex items-center justify-center"
+                        style={{ background: "rgba(0,0,0,0.55)" }}
                       >
-                        ✕
+                        <span
+                          className="font-black tracking-widest text-white select-none"
+                          style={{
+                            fontSize: "11px",
+                            transform: "rotate(-35deg)",
+                            textShadow: "0 1px 3px rgba(0,0,0,0.8)",
+                            border: "1.5px solid rgba(220,50,50,0.9)",
+                            padding: "1px 4px",
+                            borderRadius: "2px",
+                            background: "rgba(180,20,20,0.7)",
+                            letterSpacing: "0.1em",
+                          }}
+                        >
+                          BANNED
+                        </span>
                       </div>
                     )}
                   </div>
-                  <div className="pb-1 min-w-0">
-                    <div data-testid="text-personaname" className="font-semibold text-base truncate" style={{ color: "#c7d5e0" }}>
-                      {profile.personaname}
+                  <div className="pb-1 min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span data-testid="text-personaname" className="font-semibold text-base truncate" style={{ color: "#c7d5e0" }}>
+                        {profile.personaname}
+                      </span>
+                      {isBanned && (
+                        <span
+                          data-testid="badge-banned"
+                          className="flex-shrink-0 text-xs font-bold tracking-wider px-2 py-0.5 rounded"
+                          style={{
+                            background: "rgba(180,20,20,0.85)",
+                            color: "#fff",
+                            border: "1px solid rgba(220,50,50,0.7)",
+                            letterSpacing: "0.08em",
+                            fontSize: "10px",
+                          }}
+                        >
+                          BANNED
+                        </span>
+                      )}
                     </div>
                     {profile.realname && (
                       <div className="text-xs truncate" style={{ color: "#8f98a0" }}>{profile.realname}</div>
