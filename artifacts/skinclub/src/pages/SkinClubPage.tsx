@@ -884,7 +884,7 @@ function SkinClubPage() {
                   </div>
                 )}
 
-                {isBanned ? (
+                {isBanned && (
                   <div
                     data-testid="ban-status-bar"
                     className="mx-4 mb-4 rounded-lg px-4 py-3 flex items-center gap-3"
